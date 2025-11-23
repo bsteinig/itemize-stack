@@ -1,0 +1,6 @@
+[submodule "itemize-web"]
+	path = itemize-web
+	url = https://github.com/bsteinig/itemize-web.git
+[submodule "itemize-graphql"]
+	path = itemize-graphql
+	url = https://github.com/bsteinig/itemize-graphql.git

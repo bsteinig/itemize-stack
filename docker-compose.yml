@@ -1,0 +1,43 @@
+services:
+  itemize-graphql:
+    image: ghcr.io/bsteinig/itemize-graphql:latest
+    container_name: itemize-graphql
+    restart: unless-stopped
+    ports:
+      - "4000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      LOG_LEVEL: info
+      SQLITE_PATH: /app/data/app.db
+      # SECURITY WARNING: Change this secret in production!
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change_this_to_a_secure_secret_min_32_chars}
+      # The public URL where this API is accessible
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
+      # The public URL where the Web App is accessible (for CORS)
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      ENABLE_GRAPHIQL: "false"
+    volumes:
+      - itemize_data:/app/data
+    networks:
+      - itemize-network
+
+  itemize-web:
+    image: ghcr.io/bsteinig/itemize-web:latest
+    container_name: itemize-web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    networks:
+      - itemize-network
+    # IMPORTANT: The web image contains static files with the API URL baked in at build time.
+    # To change the API URL, you must rebuild the image with VITE_API_URL and VITE_GRAPHQL_URL set.
+    # Runtime environment variables here will NOT affect the browser application.
+
+volumes:
+  itemize_data:
+
+networks:
+  itemize-network:
+    driver: bridge
