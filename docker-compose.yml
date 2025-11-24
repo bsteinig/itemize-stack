@@ -4,10 +4,10 @@ services:
     container_name: itemize-graphql
     restart: unless-stopped
     ports:
-      - "4000:3000"
+      - "4000:4000"
     environment:
       NODE_ENV: production
-      PORT: 3000
+      PORT: 4000
       HOST: 0.0.0.0
       LOG_LEVEL: info
       SQLITE_PATH: /app/data/app.db
@@ -19,7 +19,9 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
       ENABLE_GRAPHIQL: "false"
     volumes:
-      - itemize_data:/app/data
+      # Note: The ./data directory must be writable by the container user (UID 1001).
+      # If you encounter permission errors, run: chmod 777 data
+      - ./data:/app/data
     networks:
       - itemize-network
 
@@ -34,9 +36,6 @@ services:
     # IMPORTANT: The web image contains static files with the API URL baked in at build time.
     # To change the API URL, you must rebuild the image with VITE_API_URL and VITE_GRAPHQL_URL set.
     # Runtime environment variables here will NOT affect the browser application.
-
-volumes:
-  itemize_data:
 
 networks:
   itemize-network:

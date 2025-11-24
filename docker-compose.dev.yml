@@ -1,3 +1,4 @@
+name: itemize-stack-dev
 services:
   itemize-graphql:
     build:
@@ -20,7 +21,7 @@ services:
     volumes:
       - ./itemize-graphql:/app
       - /app/node_modules
-      - sqlite_data:/app/data
+      - ./data:/app/data
     command: sh -c "pnpm db:migrate && pnpm dev"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/health"]
@@ -44,6 +45,3 @@ services:
       - /app/node_modules
     depends_on:
       - itemize-graphql
-
-volumes:
-  sqlite_data:
