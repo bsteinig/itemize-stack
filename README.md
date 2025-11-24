@@ -57,3 +57,31 @@ To use a different compose file:
 export COMPOSE_FILE=docker-compose.prod.yml
 ./deploy-local.sh
 ```
+
+## Azure Blob Backup
+
+Daily backup of the Itemize data directory to Azure Blob Storage with automatic pruning.
+Keeps only the most recent **14** backups by default.
+
+### Requirements
+
+- Linux host
+- Azure CLI (`az`) installed and configured on the host
+- Root access (for `/etc` and `/etc/cron.d`)
+
+### Defaults
+
+- Data directory: `/srv/itemize/data`
+- Repo location: `/opt/itemize-azure-backup`
+- Azure container: `itemize-backups`
+- Backup prefix: `itemize-backup-`
+- Backups kept: `14`
+- Cron: daily at `03:30`
+
+### Installation
+
+```bash
+sudo git clone https://github.com/yourname/itemize-azure-backup.git /opt/itemize-azure-backup
+cd /opt/itemize-azure-backup
+sudo chmod +x install_azure.sh backup_azure.sh
+sudo ./install_azure.sh
