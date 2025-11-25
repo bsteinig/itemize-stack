@@ -1,0 +1,72 @@
+# Gateway-based deployment for Itemize
+# 
+# This setup uses an nginx gateway to unify frontend and backend under a single port.
+# Benefits:
+#   - No CORS configuration needed (everything is same-origin)
+#   - Single port to expose (simpler firewall rules)
+#   - Easy to put behind Nginx Proxy Manager or any reverse proxy
+#   - Host/domain agnostic - works with any hostname
+#
+# Usage:
+#   docker compose -f docker-compose.gateway.yml up -d
+#
+# Optional: Change the exposed port
+#   ITEMIZE_PORT=9090 docker compose -f docker-compose.gateway.yml up -d
+
+services:
+  itemize-gateway:
+    image: nginx:alpine
+    container_name: itemize-gateway
+    restart: unless-stopped
+    depends_on:
+      - itemize-graphql
+      - itemize-web
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      # Change ITEMIZE_PORT to use a different port (default: 8080)
+      - "${ITEMIZE_PORT:-8080}:80"
+    networks:
+      - itemize-network
+
+  itemize-graphql:
+    image: ghcr.io/bsteinig/itemize-graphql:latest
+    container_name: itemize-graphql
+    restart: unless-stopped
+    # No ports exposed to host - only accessible via gateway
+    expose:
+      - "4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      LOG_LEVEL: info
+      SQLITE_PATH: /app/data/app.db
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change_this_to_a_secure_secret_min_32_chars}
+      # In gateway mode, the backend URL is relative (same origin)
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
+      # CORS can be permissive since gateway handles same-origin
+      CORS_ORIGIN: "*"
+      ENABLE_GRAPHIQL: ${ENABLE_GRAPHIQL:-false}
+    volumes:
+      - ./data:/app/data
+    networks:
+      - itemize-network
+
+  itemize-web:
+    image: ghcr.io/bsteinig/itemize-web:latest
+    container_name: itemize-web
+    restart: unless-stopped
+    # No ports exposed to host - only accessible via gateway
+    expose:
+      - "80"
+    networks:
+      - itemize-network
+    # NOTE: The web image must be built with relative URLs:
+    #   VITE_API_URL=""
+    #   VITE_GRAPHQL_URL="/graphql"
+    # See: Building host-agnostic images section in README
+
+networks:
+  itemize-network:
+    driver: bridge

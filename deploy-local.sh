@@ -48,28 +48,8 @@ if [[ -n "${GHCR_USER}" ]]; then
   echo "Using provided GHCR_USER from environment."
 fi
 
-if [[ -z "${GHCR_USER}" ]] && command -v gh >/dev/null 2>&1; then
-  echo "Attempting to resolve username via gh CLI..."
-  if gh auth status -h github.com >/dev/null 2>&1; then
-    GHCR_USER=$(gh api user -q .login || true)
-    echo "Resolved username: ${GHCR_USER}"
-  else
-    echo "gh CLI not authenticated or status check failed."
-  fi
-fi
-
 if [[ -n "${GHCR_TOKEN}" ]]; then
   echo "Using provided GHCR_TOKEN from environment."
-fi
-
-if [[ -z "${GHCR_TOKEN}" ]] && command -v gh >/dev/null 2>&1; then
-  echo "Attempting to resolve token via gh CLI..."
-  if gh auth status -h github.com >/dev/null 2>&1; then
-    # Ensure we have read:packages scope; ignore failure if not supported
-    gh auth refresh -h github.com -s read:packages >/dev/null 2>&1 || true
-    GHCR_TOKEN=$(gh auth token || true)
-    echo "Resolved token from gh CLI."
-  fi
 fi
 
 # Prompt if still missing

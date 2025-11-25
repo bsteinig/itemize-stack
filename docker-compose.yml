@@ -16,7 +16,7 @@ services:
       # The public URL where this API is accessible
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
       # The public URL where the Web App is accessible (for CORS)
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8082}
       ENABLE_GRAPHIQL: "false"
     volumes:
       # Note: The ./data directory must be writable by the container user (UID 1001).
@@ -30,7 +30,7 @@ services:
     container_name: itemize-web
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "8082:80"
     networks:
       - itemize-network
     # IMPORTANT: The web image contains static files with the API URL baked in at build time.

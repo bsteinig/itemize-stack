@@ -2,7 +2,50 @@
 
 This repository contains the full stack for the Itemize application, including the GraphQL backend and React frontend.
 
-## Local Deployment
+## Deployment Options
+
+### Option 1: Gateway Deployment (Recommended)
+
+The gateway deployment uses an nginx reverse proxy to serve both frontend and backend under a **single port**. This is the recommended approach because:
+
+- ✅ No CORS configuration needed (everything is same-origin)
+- ✅ Single port to expose (simpler firewall rules)
+- ✅ Host/domain agnostic - works with any hostname
+- ✅ Easy to put behind Nginx Proxy Manager or any reverse proxy
+
+```bash
+# Quick start (app available at http://localhost:8080)
+docker compose -f docker-compose.gateway.yml up -d
+
+# Custom port
+ITEMIZE_PORT=9090 docker compose -f docker-compose.gateway.yml up -d
+```
+
+**Architecture:**
+```
+User :8080 ──▶ itemize-gateway (nginx)
+                 │
+                 ├── /          → itemize-web:80    (React SPA)
+                 ├── /graphql   → itemize-graphql:4000
+                 ├── /api/auth/ → itemize-graphql:4000
+                 ├── /health    → itemize-graphql:4000
+                 └── /metrics   → itemize-graphql:4000
+```
+
+**With Nginx Proxy Manager:**
+
+1. Create a Proxy Host in NPM
+2. Domain: `itemize.yourdomain.com`
+3. Forward to: `itemize-gateway:80`
+4. Connect NPM to the `itemize-network`:
+   ```bash
+   docker network connect itemize-network nginx-proxy-manager
+   ```
+5. Enable SSL as usual
+
+See [gateway/README.md](gateway/README.md) for more details.
+
+### Option 2: Direct Deployment (Legacy)
 
 You can deploy the production images locally using the provided `deploy-local.sh` script. This script handles authentication with the GitHub Container Registry (GHCR), pulls the latest images, and starts the services.
 
