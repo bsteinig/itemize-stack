@@ -7,9 +7,10 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NGINX_CONF="$SCRIPT_DIR/gateway/nginx.dev.conf"
-PID_FILE="$SCRIPT_DIR/logs/nginx-dev.pid"
-LOGS_DIR="$SCRIPT_DIR/logs"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+NGINX_CONF="$PROJECT_ROOT/gateway/nginx.dev.conf"
+LOGS_DIR="$PROJECT_ROOT/logs"
+PID_FILE="$LOGS_DIR/nginx-dev.pid"
 ACCESS_LOG="$LOGS_DIR/nginx-dev-access.log"
 ERROR_LOG="$LOGS_DIR/nginx-dev-error.log"
 MAX_LOG_SIZE_MB=10
@@ -96,7 +97,7 @@ start_nginx() {
     fi
 
     print_info "Starting nginx development proxy..."
-    nginx -c "$NGINX_CONF" -p "$SCRIPT_DIR" -g "pid $PID_FILE;"
+    nginx -c "$NGINX_CONF" -p "$PROJECT_ROOT" -g "pid $PID_FILE;"
     
     # Wait a moment and check if it started successfully
     sleep 1
@@ -138,7 +139,7 @@ stop_nginx() {
     fi
 
     print_info "Stopping nginx (PID: $PID)..."
-    nginx -s stop -c "$NGINX_CONF" -p "$SCRIPT_DIR" -g "pid $PID_FILE;"
+    nginx -s stop -c "$NGINX_CONF" -p "$PROJECT_ROOT" -g "pid $PID_FILE;"
     
     # Wait for process to stop
     for i in {1..10}; do
