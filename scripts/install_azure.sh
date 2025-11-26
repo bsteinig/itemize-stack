@@ -14,7 +14,9 @@ fi
 echo "=== Itemize Azure Blob backup installer ==="
 
 # 1. Ask for paths and Azure details
-DEFAULT_DATA_DIR="$(pwd)/data"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+DEFAULT_DATA_DIR="${PROJECT_ROOT}/data"
 read -rp "Directory to back up [default: ${DEFAULT_DATA_DIR}]: " ITEMIZE_DATA_DIR
 ITEMIZE_DATA_DIR="${ITEMIZE_DATA_DIR:-${DEFAULT_DATA_DIR}}"
 
@@ -77,11 +79,11 @@ echo "Container ready."
 
 # 4. Install cron job (daily at 03:30)
 # Adjust schedule here if needed.
-REPO_DIR="$(pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 cat > "${CRON_FILE}" <<EOF
 # Itemize Azure Blob backup (daily)
-30 3 * * * root . ${ENV_FILE} && ${REPO_DIR}/backup_azure.sh >> /var/log/itemize-azure-backup.log 2>&1
+30 3 * * * root . ${ENV_FILE} && ${SCRIPT_DIR}/backup_azure.sh >> /var/log/itemize-azure-backup.log 2>&1
 EOF
 
 chmod 644 "${CRON_FILE}"
@@ -90,4 +92,4 @@ echo "Installed cron job in ${CRON_FILE}: runs daily at 03:30."
 
 echo "=== Installation complete ==="
 echo "You can test a manual backup with:"
-echo "  sudo bash -c 'source ${ENV_FILE} && ${REPO_DIR}/backup_azure.sh'"
+echo "  sudo bash -c 'source ${ENV_FILE} && ${SCRIPT_DIR}/backup_azure.sh'"

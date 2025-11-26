@@ -1,3 +1,5 @@
+# Legacy Docker Compose file for Itemize GraphQL API and Web App. 
+# Note: NOT WORKING due to CORS issues when accessed directly. Use docker-compose.gateway.yml instead.
 services:
   itemize-graphql:
     image: ghcr.io/bsteinig/itemize-graphql:latest

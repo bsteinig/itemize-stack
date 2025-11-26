@@ -2,9 +2,65 @@
 
 This repository contains the full stack for the Itemize application, including the GraphQL backend and React frontend.
 
-## Deployment Options
+## Repository Structure
 
-### Option 1: Gateway Deployment (Recommended)
+- `itemize-graphql/` - Backend GraphQL server (Fastify + Mercurius)
+- `itemize-web/` - Frontend React application (Vite + TanStack Router)
+- `gateway/` - Nginx reverse proxy configurations
+- `scripts/` - Utility scripts for development, deployment, and maintenance
+- `context/` - Design documents and product specifications
+- `data/` - SQLite database files (gitignored)
+
+## Development Setup
+
+### Prerequisites
+
+- Node.js (v18+)
+- pnpm
+- nginx (for the development proxy)
+
+### Quick Start
+
+1. **Install dependencies:**
+```bash
+# Backend
+cd itemize-graphql
+pnpm install
+
+# Frontend
+cd ../itemize-web
+pnpm install
+```
+
+2. **Start the services:**
+
+In separate terminals:
+
+```bash
+# Terminal 1: Backend (port 3000)
+cd itemize-graphql
+pnpm dev
+
+# Terminal 2: Frontend (port 5173)
+cd itemize-web
+pnpm dev
+
+# Terminal 3: nginx proxy (port 8080)
+./scripts/dev-proxy.sh start
+```
+
+3. **Access the app:** http://localhost:8080
+
+The nginx proxy unifies frontend and backend under a single origin, avoiding CORS issues in development.
+
+**Stopping the proxy:**
+```bash
+./scripts/dev-proxy.sh stop
+```
+
+See [gateway/README.md](gateway/README.md) for detailed proxy documentation.
+
+## Gateway Deployment
 
 The gateway deployment uses an nginx reverse proxy to serve both frontend and backend under a **single port**. This is the recommended approach because:
 
@@ -45,61 +101,14 @@ User :8080 ──▶ itemize-gateway (nginx)
 
 See [gateway/README.md](gateway/README.md) for more details.
 
-### Option 2: Direct Deployment (Legacy)
-
-You can deploy the production images locally using the provided `deploy-local.sh` script. This script handles authentication with the GitHub Container Registry (GHCR), pulls the latest images, and starts the services.
-
-### Prerequisites
-
-- **Docker** with Docker Compose plugin installed.
-- **GitHub Account** with access to the repository packages.
-- (Optional) **GitHub CLI (`gh`)** for easier authentication.
-
-### Usage
-
-1.  **Make the script executable** (if not already):
-    ```bash
-    chmod +x deploy-local.sh
-    ```
-
-2.  **Run the script**:
-    ```bash
-    ./deploy-local.sh
-    ```
-
-### Authentication Methods
-
-The script supports three ways to authenticate with GHCR:
-
-1.  **GitHub CLI (Preferred)**:
-    If you have the `gh` CLI installed and authenticated (`gh auth login`), the script will automatically use your credentials.
-    *   Ensure you have the `read:packages` scope. The script attempts to refresh this scope if needed.
-
-2.  **Environment Variables**:
-    You can pre-set your credentials to avoid prompts:
-    ```bash
-    export GHCR_USER="your-username"
-    export GHCR_TOKEN="your-personal-access-token" # Must have read:packages scope
-    ./deploy-local.sh
-    ```
-
-3.  **Interactive Prompt**:
-    If no credentials are found, the script will prompt you to enter your GitHub username and a Personal Access Token (PAT).
-
 ### Configuration
 
-The deployment uses `docker-compose.yml` by default. You can customize the deployment by setting environment variables before running the script or by modifying the `.env` file (if you create one).
+The deployment uses `docker-compose.gateway.yml` by default. You can customize the deployment by setting environment variables before running the script or by modifying the `.env` file (if you create one).
 
-Key variables in `docker-compose.yml`:
+Key variables in `docker-compose.gateway.yml`:
 - `BETTER_AUTH_SECRET`: Secret key for authentication (Change this!).
 - `BETTER_AUTH_URL`: The public URL of the API.
 - `CORS_ORIGIN`: The public URL of the frontend.
-
-To use a different compose file:
-```bash
-export COMPOSE_FILE=docker-compose.prod.yml
-./deploy-local.sh
-```
 
 ## Azure Blob Backup
 
@@ -124,7 +133,5 @@ Keeps only the most recent **14** backups by default.
 ### Installation
 
 ```bash
-sudo git clone https://github.com/yourname/itemize-azure-backup.git /opt/itemize-azure-backup
-cd /opt/itemize-azure-backup
-sudo chmod +x install_azure.sh backup_azure.sh
-sudo ./install_azure.sh
+cd /path/to/itemize-stack
+sudo ./scripts/install_azure.sh

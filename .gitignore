@@ -1,2 +1,6 @@
 data/
 *.db
+
+# nginx development proxy logs
+logs/
+*.log
