@@ -50,10 +50,10 @@ check_nginx() {
 }
 
 check_ports() {
-    # Check if port 8080 is already in use
-    if lsof -Pi :8080 -sTCP:LISTEN -t >/dev/null 2>&1; then
-        print_warn "Port 8080 is already in use by:"
-        lsof -Pi :8080 -sTCP:LISTEN | grep LISTEN
+    # Check if port 9090 is already in use
+    if lsof -Pi :9090 -sTCP:LISTEN -t >/dev/null 2>&1; then
+        print_warn "Port 9090 is already in use by:"
+        lsof -Pi :9090 -sTCP:LISTEN | grep LISTEN
         echo ""
         read -p "Continue anyway? (y/N) " -n 1 -r
         echo
@@ -106,11 +106,11 @@ start_nginx() {
         if ps -p "$PID" > /dev/null 2>&1; then
             print_info "nginx started successfully (PID: $PID)"
             echo ""
-            print_info "Development proxy running at: http://localhost:8080"
-            print_info "  - Frontend:  http://localhost:8080/"
-            print_info "  - GraphQL:   http://localhost:8080/graphql"
-            print_info "  - GraphiQL:  http://localhost:8080/graphiql"
-            print_info "  - Auth API:  http://localhost:8080/api/auth/"
+            print_info "Development proxy running at: http://localhost:9090"
+            print_info "  - Frontend:  http://localhost:9090/"
+            print_info "  - GraphQL:   http://localhost:9090/graphql"
+            print_info "  - GraphiQL:  http://localhost:9090/graphiql"
+            print_info "  - Auth API:  http://localhost:9090/api/auth/"
             echo ""
             print_warn "Make sure your frontend and backend are running:"
             print_warn "  Backend:  cd itemize-graphql && pnpm dev"
@@ -174,7 +174,7 @@ status_nginx() {
     PID=$(cat "$PID_FILE")
     if ps -p "$PID" > /dev/null 2>&1; then
         print_info "nginx is running (PID: $PID)"
-        print_info "Development proxy: http://localhost:8080"
+        print_info "Development proxy: http://localhost:9090"
         echo ""
         # Show log sizes
         if [ -f "$ACCESS_LOG" ]; then
