@@ -300,7 +300,7 @@ import { Button } from "@/components/ui/button";
 
 // 4. Data/utilities
 import { getItemById, type Item } from "@/data/items";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils";
 
 // 5. Route definition (for route files)
 export const Route = createFileRoute("/_app/_layout/items/$id")({
@@ -329,7 +329,7 @@ function ItemDetailPage() {
 **Styling:**
 
 - Use Tailwind CSS utility classes exclusively
-- Use `cn()` helper from `@/lib/utils` for conditional classes
+- Use `cn()` helper from `@/utils` for conditional classes
 - Component variants via `class-variance-authority` (if needed)
 
 ```tsx
