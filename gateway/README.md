@@ -64,7 +64,7 @@ pnpm dev
 ./scripts/dev-proxy.sh start
 ```
 
-4. Access the app at: **http://localhost:8080**
+4. Access the app at: **http://localhost:9090**
 
 ### Proxy Script Usage
 
@@ -113,14 +113,14 @@ When using the development proxy, your environment variables should point to the
 ```bash
 PORT=3000
 HOST=0.0.0.0
-BETTER_AUTH_URL=http://localhost:8080
+BETTER_AUTH_URL=http://localhost:9090
 CORS_ORIGIN=*
 ```
 
 **Frontend (itemize-web/.env):**
 ```bash
-VITE_API_URL=http://localhost:8080
-VITE_GRAPHQL_URL=http://localhost:8080/graphql
+VITE_API_URL=http://localhost:9090
+VITE_GRAPHQL_URL=http://localhost:9090/graphql
 ```
 
 ### Logs
@@ -138,9 +138,9 @@ Logs are written to the `logs/` directory:
 
 ### Troubleshooting
 
-**Port 8080 already in use:**
-- Stop any other services using port 8080
-- Or modify the `listen 8080;` line in `nginx.dev.conf` to use a different port
+**Port 9090 already in use:**
+- Stop any other services using port 9090
+- Or modify the `listen 9090;` line in `nginx.dev.conf` to use a different port
 
 **nginx command not found:**
 - Install nginx using your package manager (see Prerequisites)
@@ -154,7 +154,7 @@ Logs are written to the `logs/` directory:
 - If issues persist, try accessing Vite directly at `localhost:5173` to verify HMR works
 
 **Auth cookies not working:**
-- Make sure `BETTER_AUTH_URL` in backend .env points to the proxy: `http://localhost:8080`
+- Make sure `BETTER_AUTH_URL` in backend .env points to the proxy: `http://localhost:9090`
 - Cookies are forwarded through the proxy automatically
 
 ## Production Deployment

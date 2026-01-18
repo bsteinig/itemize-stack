@@ -45,11 +45,11 @@ pnpm dev
 cd itemize-web
 pnpm dev
 
-# Terminal 3: nginx proxy (port 8080)
+# Terminal 3: nginx proxy (port 9090)
 ./scripts/dev-proxy.sh start
 ```
 
-3. **Access the app:** http://localhost:8080
+3. **Access the app:** http://localhost:9090
 
 The nginx proxy unifies frontend and backend under a single origin, avoiding CORS issues in development.
 

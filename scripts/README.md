@@ -21,7 +21,7 @@ Commands:
 ```
 
 **What it does:**
-- Proxies frontend (localhost:5173) and backend (localhost:3000) to localhost:8080
+- Proxies frontend (localhost:5173) and backend (localhost:3000) to localhost:9090
 - Eliminates CORS issues in development
 - Automatically rotates logs over 10MB (keeps last 3)
 - Includes WebSocket support for Vite HMR
