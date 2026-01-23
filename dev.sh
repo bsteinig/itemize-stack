@@ -34,7 +34,30 @@ done
 
 pids=()
 
+# Start Postgres if not running
+start_postgres() {
+  if ! docker ps --format '{{.Names}}' | grep -q '^itemize-postgres-dev$'; then
+    echo "Starting Postgres..."
+    docker compose -f docker-compose.postgres.yml up -d
+
+    # Wait for healthy
+    echo "Waiting for Postgres to be ready..."
+    until docker exec itemize-postgres-dev pg_isready -U itemize >/dev/null 2>&1; do
+      sleep 1
+    done
+    echo "Postgres is ready."
+  else
+    echo "Postgres is already running."
+  fi
+}
+
 start_services() {
+  # Ensure Postgres is running first
+  start_postgres
+
+  # Export DATABASE_URL for all services
+  export DATABASE_URL="postgresql://itemize:itemize@localhost:5432/itemize"
+
   if $VERBOSE; then
     echo "Starting services (verbose mode - output streamed to terminal)..."
     echo
@@ -74,7 +97,7 @@ start_services() {
 cleanup() {
   echo
   echo "Shutting down dev processes..."
-  
+
   # Stop nginx proxy explicitly
   echo "  Stopping dev-proxy (nginx)..."
   "$ROOT_DIR/scripts/dev-proxy.sh" stop 2>/dev/null || true
@@ -90,6 +113,10 @@ cleanup() {
   for pid in "${pids[@]}"; do
     wait "$pid" 2>/dev/null || true
   done
+
+  # Note: We don't stop Postgres on cleanup - it's useful to keep running
+  # for subsequent dev sessions. Stop manually with:
+  #   docker compose -f docker-compose.postgres.yml down
 
   echo "All dev processes stopped."
   exit 0

@@ -1,0 +1,29 @@
+# Standalone Postgres for dev.sh workflow
+#
+# Usage:
+#   docker compose -f docker-compose.postgres.yml up -d
+#
+# This provides a local Postgres database for development when running
+# the app natively with hot reload (via dev.sh)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: itemize-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: itemize
+      POSTGRES_PASSWORD: itemize
+      POSTGRES_DB: itemize
+    volumes:
+      - postgres-dev-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itemize"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-dev-data:
