@@ -49,6 +49,11 @@ start_postgres() {
   else
     echo "Postgres is already running."
   fi
+
+  # Run migrations
+  echo "Running database migrations..."
+  export DATABASE_URL="postgresql://itemize:itemize@localhost:5432/itemize"
+  (cd itemize-graphql && pnpm db:migrate)
 }
 
 start_services() {
