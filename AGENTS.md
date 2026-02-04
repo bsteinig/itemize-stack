@@ -145,6 +145,26 @@ Both projects use similar Prettier configs:
 - Frontend: Uses bundler module resolution with `@/` path alias
 - Unused vars: Prefix with `_` to ignore (e.g., `_unusedParam`)
 
+### Shared Types (Frontend)
+
+Use centralized type definitions from `src/types/base-entity.ts`. Do not create local union types.
+
+**EntityType** - Use for entity type discrimination:
+```typescript
+import { EntityType } from '@/types/base-entity';
+
+// As a type annotation
+const type: EntityType = 'item';  // string literals work
+
+// As enum-like values
+if (type === EntityType.category) { ... }
+```
+
+**Asset** - Use for asset type discrimination (icon, color, emoji):
+```typescript
+import { Asset } from '@/types/base-entity';
+```
+
 ### Error Handling
 
 - Use Zod for validation schemas (`src/validation/schemas.ts`)
