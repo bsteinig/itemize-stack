@@ -8,10 +8,12 @@ cd "$ROOT_DIR"
 mkdir -p logs
 
 VERBOSE=false
+RESET_DB=false
 
 usage() {
-  echo "Usage: $0 [-v|--verbose]"
+  echo "Usage: $0 [-v|--verbose] [--reset-db]"
   echo "  -v, --verbose  Stream all output to terminal instead of log files"
+  echo "  --reset-db     Drop and recreate the dev database (destroys all data)"
   exit 0
 }
 
@@ -20,6 +22,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -v|--verbose)
       VERBOSE=true
+      shift
+      ;;
+    --reset-db)
+      RESET_DB=true
       shift
       ;;
     -h|--help)
@@ -33,6 +39,25 @@ while [[ $# -gt 0 ]]; do
 done
 
 pids=()
+
+# Reset the database by dropping and recreating the volume
+reset_db() {
+  echo "Resetting dev database..."
+  
+  # Stop postgres if running
+  if docker ps --format '{{.Names}}' | grep -q '^itemize-postgres-dev$'; then
+    echo "Stopping Postgres container..."
+    docker compose -f docker-compose.postgres.yml down
+  fi
+  
+  # Remove the volume
+  if docker volume ls --format '{{.Name}}' | grep -q '^itemize-stack_postgres-dev-data$'; then
+    echo "Removing database volume..."
+    docker volume rm itemize-stack_postgres-dev-data
+  fi
+  
+  echo "Database reset complete. It will be recreated on next start."
+}
 
 # Start Postgres if not running
 start_postgres() {
@@ -128,6 +153,11 @@ cleanup() {
 }
 
 trap cleanup INT TERM
+
+# Reset DB if requested
+if $RESET_DB; then
+  reset_db
+fi
 
 start_services
 
