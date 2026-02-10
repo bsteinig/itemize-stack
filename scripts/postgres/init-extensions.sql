@@ -8,11 +8,20 @@
 -- and the application will fall back to the existing ts_rank + pg_trgm approach.
 
 -- Step 1: Install required extensions
--- pg_textsearch for BM25 (PostgreSQL 17+)
-CREATE EXTENSION IF NOT EXISTS pg_textsearch;
-
--- pg_trgm for fuzzy/trigram matching (fallback layer)
+-- pg_trgm for fuzzy/trigram matching (required)
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+-- pg_textsearch for BM25 (PostgreSQL 17+ only, optional)
+-- Wrapped in DO block because CREATE EXTENSION IF NOT EXISTS still fails
+-- if the extension control file is missing (PG < 17).
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_textsearch;
+  RAISE NOTICE 'pg_textsearch extension installed successfully';
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pg_textsearch not available (expected on PG < 17): %', SQLERRM;
+END;
+$$;
 
 -- Note: The tables (items, categories, locations) are created by Drizzle migrations.
 -- The steps below use IF NOT EXISTS / IF EXISTS guards so this script is safe to
