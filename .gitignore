@@ -4,3 +4,6 @@ data/
 # nginx development proxy logs
 logs/
 *.log
+
+# local environment variables
+.env
