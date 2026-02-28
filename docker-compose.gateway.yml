@@ -49,7 +49,6 @@ services:
       - "80"
     networks:
       - itemize-network
-      - traefik
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.itemize.rule=Host(`itemize.oceanus.sh`)"
@@ -95,5 +94,3 @@ volumes:
 networks:
   itemize-network:
     driver: bridge
-  traefik:
-    external: true
