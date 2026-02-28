@@ -137,35 +137,46 @@ BEGIN
     END IF;
 END $$;
 
--- Step 3: Create GIN indexes for FTS fallback (ts_rank)
-CREATE INDEX IF NOT EXISTS items_search_vector_idx ON items USING gin(search_vector);
-CREATE INDEX IF NOT EXISTS categories_search_vector_idx ON categories USING gin(search_vector);
-CREATE INDEX IF NOT EXISTS locations_search_vector_idx ON locations USING gin(search_vector);
-
--- Step 4: Create trigram indexes for fuzzy matching
-CREATE INDEX IF NOT EXISTS items_name_trgm_idx ON items USING gin(name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS categories_name_trgm_idx ON categories USING gin(name gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS locations_name_trgm_idx ON locations USING gin(name gin_trgm_ops);
-
--- Step 5: Attempt to create BM25 indexes (will succeed only if pg_textsearch is available)
--- These use DO blocks to handle errors gracefully without failing the entire migration
+-- Steps 3-5: Create search indexes on tables IF they already exist.
+-- On a fresh deploy, tables won't exist yet — the event trigger above handles
+-- that case by creating indexes when Drizzle's CREATE TABLE runs.
+-- These steps only matter when the init script re-runs after tables were already
+-- created (e.g., volume was wiped but DB was previously migrated).
 DO $$
 BEGIN
-    -- Check if pg_textsearch extension exists
-    IF EXISTS (
-        SELECT 1 FROM pg_extension WHERE extname = 'pg_textsearch'
-    ) THEN
-        -- Create BM25 indexes on name columns
-        EXECUTE 'CREATE INDEX IF NOT EXISTS items_bm25_idx ON items USING bm25(name) WITH (text_config=''english'')';
-        EXECUTE 'CREATE INDEX IF NOT EXISTS categories_bm25_idx ON categories USING bm25(name) WITH (text_config=''english'')';
-        EXECUTE 'CREATE INDEX IF NOT EXISTS locations_bm25_idx ON locations USING bm25(name) WITH (text_config=''english'')';
+    -- Step 3: GIN indexes for FTS fallback (ts_rank)
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'items') THEN
+        CREATE INDEX IF NOT EXISTS items_search_vector_idx ON items USING gin(search_vector);
+        CREATE INDEX IF NOT EXISTS items_name_trgm_idx ON items USING gin(name gin_trgm_ops);
+    END IF;
 
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'categories') THEN
+        CREATE INDEX IF NOT EXISTS categories_search_vector_idx ON categories USING gin(search_vector);
+        CREATE INDEX IF NOT EXISTS categories_name_trgm_idx ON categories USING gin(name gin_trgm_ops);
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'locations') THEN
+        CREATE INDEX IF NOT EXISTS locations_search_vector_idx ON locations USING gin(search_vector);
+        CREATE INDEX IF NOT EXISTS locations_name_trgm_idx ON locations USING gin(name gin_trgm_ops);
+    END IF;
+
+    -- Step 5: BM25 indexes (pg_textsearch required)
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_textsearch') THEN
+        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'items') THEN
+            EXECUTE 'CREATE INDEX IF NOT EXISTS items_bm25_idx ON items USING bm25(name) WITH (text_config=''english'')';
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'categories') THEN
+            EXECUTE 'CREATE INDEX IF NOT EXISTS categories_bm25_idx ON categories USING bm25(name) WITH (text_config=''english'')';
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'locations') THEN
+            EXECUTE 'CREATE INDEX IF NOT EXISTS locations_bm25_idx ON locations USING bm25(name) WITH (text_config=''english'')';
+        END IF;
         RAISE NOTICE 'BM25 indexes created successfully';
     ELSE
         RAISE NOTICE 'pg_textsearch extension not available - BM25 indexes skipped, using ts_rank fallback';
     END IF;
 EXCEPTION
     WHEN OTHERS THEN
-        RAISE NOTICE 'Failed to create BM25 indexes: % - using ts_rank fallback', SQLERRM;
+        RAISE NOTICE 'Failed to create search indexes: % - event trigger will handle them on table creation', SQLERRM;
 END;
 $$;
