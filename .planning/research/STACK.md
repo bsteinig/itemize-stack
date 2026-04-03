@@ -322,11 +322,11 @@ None required for v1.
 
 | New Dep | Requires | Project Has | Compatible? |
 |---------|----------|-------------|-------------|
-| `ai` 6.0.145 | Node.js 18+ | Node.js 18+ | ✅ |
-| `ai` 6.0.145 | Zod `^3.25.76 \|\| ^4.1.8` | Zod `^4.1.12` | ✅ |
-| `sharp` 0.34.5 | Node.js 18.17.0+ | Node.js 18+ | ✅ (verify minor version) |
-| `@aws-sdk/client-s3` 3.x | Node.js 16+ | Node.js 18+ | ✅ |
-| `@ai-sdk/google` 3.0.57 | `ai` `^6.0.0` | Installing 6.0.145 | ✅ |
+| `ai` ^6.0.145 | Node.js 18+ | Node.js 18+ | ✅ |
+| `ai` ^6.0.145 | Zod `^3.25.76 \|\| ^4.1.8` | Zod `^4.1.12` | ✅ |
+| `@ai-sdk/google` ^3.0.57 | Zod `^3.25.76 \|\| ^4.1.8` | Zod `^4.1.12` | ✅ |
+| `@ai-sdk/openai` ^3.0.50 | Zod `^3.25.76 \|\| ^4.1.8` | Zod `^4.1.12` | ✅ |
+| `sharp` ^0.34.5 | Node.js `^18.17.0 \|\| ^20.3.0 \|\| >=21.0.0` | Node.js 18+ | ✅ (verify minor ≥18.17) |
 
 ---
 
@@ -335,13 +335,20 @@ None required for v1.
 | Claim | Source | Confidence |
 |-------|--------|------------|
 | AI SDK v6.0.145 supports Zod 4 (`^4.1.8`) | npm registry peer dependencies, verified | HIGH |
-| AI SDK `generateObject` with vision models | AI SDK readme, npm registry | HIGH |
-| Gemini bounding box support | Training data + Google AI docs references | MEDIUM |
-| sharp 0.34.5 is current stable | npm registry, verified | HIGH |
-| MinIO S3-compatible in Docker | MinIO official docs, widely established | HIGH |
-| @aws-sdk/client-s3 works with MinIO | Widely documented, S3 protocol standard | HIGH |
-| Gemini 2.5 Flash pricing ~$0.15/1M tokens | Training data, may have changed | LOW |
-| Claude lacks bounding box output | Training data, Anthropic docs | MEDIUM |
+| AI SDK `generateObject` is **deprecated** in v6 | GitHub source: `generate-object.ts` JSDoc `@deprecated` annotation | HIGH |
+| AI SDK v6 pattern: `generateText` + `Output.object()` | GitHub source: `output.ts`, npm README examples | HIGH |
+| AI SDK supports image input via `ImagePart` content type | GitHub source: `language-model-v4-prompt.ts` — `image-data` and `image-url` types | HIGH |
+| All AI SDK providers peer-depend on `zod ^3.25.76 \|\| ^4.1.8` | npm registry, verified for all three providers | HIGH |
+| AI SDK v7 is in beta (v7.0.0-beta.62) | npm registry version list | HIGH |
+| sharp 0.34.5 is current stable, 0.35.0-rc.0 is next | npm registry dist-tags, verified | HIGH |
+| sharp `.extract({ left, top, width, height })` API | GitHub source: `resize.js`, verified with JSDoc | HIGH |
+| sharp requires Node.js `^18.17.0 \|\| ^20.3.0 \|\| >=21.0.0` | npm registry engines field | HIGH |
+| sharp `.metadata()` includes EXIF data extraction | GitHub source: `input.js` | HIGH |
+| MinIO Docker image available and current | Docker Hub API, verified latest tag 2025-09-07 | HIGH |
+| @aws-sdk/client-s3 at v3.1023.0 | npm registry, verified | HIGH |
+| Gemini 2.5 Flash bounding box support | Training data + Google AI documentation references | MEDIUM |
+| Gemini 2.5 Flash pricing ~$0.15/1M input tokens | Training data, may have changed | LOW |
+| Claude lacks native bounding box output | Training data, Anthropic docs | MEDIUM |
 | LLM-native segmentation viability for household items | Inference from vision model capabilities, not empirical | MEDIUM |
 
 **Key uncertainty:** The LLM-native segmentation approach (using Gemini bounding boxes instead of SAM/YOLO) is the highest-risk recommendation. It should work well for clearly separated items on a table/shelf but may struggle with overlapping or densely packed items. **Recommend a spike/prototype early in implementation to validate bounding box quality before committing to this approach.** If quality is insufficient, the fallback is adding a Replicate API call for SAM 2 segmentation — the sharp cropping code remains the same.
