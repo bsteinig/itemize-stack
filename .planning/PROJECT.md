@@ -1,0 +1,100 @@
+# Itemize — Image Ingestion Pipeline
+
+## What This Is
+
+Itemize is a personal inventory management app for tracking physical objects with metadata, categories, locations, and nested containment. This milestone adds an image ingestion pipeline: users photograph items (individually or in groups), and an LLM extracts structured inventory data — names, categories, metadata, locations, and parent-child relationships — for user review and one-click creation.
+
+## Core Value
+
+A single photo turns into fully populated inventory entries — no manual data entry.
+
+## Requirements
+
+### Validated
+
+<!-- Existing capabilities confirmed by codebase analysis -->
+
+- ✓ Item CRUD with metadata, soft deletion, and workspace scoping — existing
+- ✓ Category system with custom metadata schemas — existing
+- ✓ Location management for physical storage context — existing
+- ✓ Item nesting up to 5 levels (parent-child hierarchy) — existing
+- ✓ Authentication with Better Auth and session management — existing
+- ✓ Multi-workspace support with role-based access — existing
+- ✓ GraphQL API with DataLoader optimization — existing
+- ✓ Search across items, categories, and locations — existing
+
+### Active
+
+<!-- New capabilities for the image ingestion pipeline -->
+
+- [ ] Image upload (camera capture and file upload) from frontend
+- [ ] Backend image processing pipeline (receive, store, segment, extract)
+- [ ] Image segmentation to identify individual items in group photos
+- [ ] LLM-based structured extraction: name, category, description, metadata fields
+- [ ] Category-schema-aware extraction (LLM receives existing category schemas as context)
+- [ ] Location inference from photo context, matching existing locations or suggesting new ones
+- [ ] One-level parent-child relationship inference (container + contents)
+- [ ] New category suggestion when items don't match existing categories
+- [ ] Review/confirmation UI showing proposed items before creation
+- [ ] User can edit, accept, or reject individual proposed items
+- [ ] Image storage: cropped thumbnails/segments persisted and associated with created items
+- [ ] Entity image support in data model (new capability — items, categories, locations)
+
+### Out of Scope
+
+- Batch/multi-image ingestion in one session — single image per ingestion for v1
+- Deep nesting inference (2+ levels) — one level of container-contents only
+- Client-side ML/segmentation — backend handles entire pipeline
+- Real-time camera stream analysis — capture then upload
+- Video ingestion — photos only
+- Image editing/annotation in the review UI
+- Duplicate detection against existing inventory
+
+## Context
+
+**Existing stack:** Fastify + Mercurius GraphQL backend, React + TanStack Router frontend, PostgreSQL with Drizzle ORM, nginx gateway. All entities belong to a workspace (multi-tenant). Soft deletion pattern throughout.
+
+**New infrastructure needed:** Image storage (likely local filesystem or S3-compatible for v1), vision-capable LLM API integration (provider TBD — optimize for structured output quality), image processing library for segmentation/cropping.
+
+**Data model gap:** No image/asset support exists on entities today. This milestone must introduce image storage as a foundational capability before the ingestion pipeline can associate images with items.
+
+**LLM integration approach:** Structured output (JSON schema). The LLM is a stateless extraction function — backend builds a prompt with the image, existing categories (with metadata schemas), and existing locations. LLM returns typed JSON. Backend validates, frontend displays for review, user confirms.
+
+## Constraints
+
+- **Architecture**: Backend-only processing — frontend uploads image, backend handles segmentation + LLM calls + item creation
+- **LLM Provider**: No preference — choose based on structured output quality and vision capabilities
+- **Nesting**: One level only for inferred parent-child relationships
+- **Images**: Single image per ingestion session
+- **Storage**: Need to introduce image storage — thumbnails/crops of segmented items persisted with entities
+
+## Key Decisions
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Structured output over tool calling | Simpler, more predictable, keeps backend in control of domain logic | — Pending |
+| Backend-only pipeline | Keep client simple, centralize expensive operations, easier to optimize | — Pending |
+| One-level nesting inference | Reduces complexity while still capturing obvious container relationships | — Pending |
+| Single image per session | Simpler UX and pipeline for v1, batch can come later | — Pending |
+| Review before creation | Users confirm/edit proposed items — never auto-create without approval | — Pending |
+| LLM suggests new categories/locations | More useful extraction, user confirms during review step | — Pending |
+
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
+---
+*Last updated: 2026-04-03 after initialization*
