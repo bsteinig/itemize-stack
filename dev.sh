@@ -47,7 +47,7 @@ reset_db() {
   # Stop postgres if running
   if docker ps --format '{{.Names}}' | grep -q '^itemize-postgres-dev$'; then
     echo "Stopping Postgres container..."
-    docker compose -f docker-compose.postgres.yml down
+    docker compose -f docker-compose.dev-postgres.yml down
   fi
   
   # Remove the volume
@@ -63,7 +63,7 @@ reset_db() {
 start_postgres() {
   if ! docker ps --format '{{.Names}}' | grep -q '^itemize-postgres-dev$'; then
     echo "Starting Postgres..."
-    docker compose -f docker-compose.postgres.yml up -d
+    docker compose -f docker-compose.dev-postgres.yml up -d
 
     # Wait for healthy
     echo "Waiting for Postgres to be ready..."
