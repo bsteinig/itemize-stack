@@ -1,0 +1,129 @@
+# Requirements: Itemize — Image Ingestion Pipeline
+
+**Defined:** 2026-04-03
+**Core Value:** A single photo turns into fully populated inventory entries — no manual data entry.
+
+## v1 Requirements
+
+Requirements for initial release. Each maps to roadmap phases.
+
+### Image Storage
+
+- [ ] **IMGS-01**: System stores cropped thumbnail images associated with created items
+- [ ] **IMGS-02**: Item images display in existing inventory list and detail views
+- [ ] **IMGS-03**: Images served via presigned URLs (CDN-ready, not direct filesystem access)
+- [ ] **IMGS-04**: Entity images table supports items, categories, and locations (foundational schema)
+
+### Image Upload
+
+- [ ] **UPLD-01**: User can capture image via device camera in the app
+- [ ] **UPLD-02**: User can upload image file from device storage
+- [ ] **UPLD-03**: User sees image preview before submitting for processing
+- [ ] **UPLD-04**: User sees upload progress indicator during image transfer
+- [ ] **UPLD-05**: Backend validates image format (JPEG, PNG, WebP, HEIC) and size limits
+
+### AI Extraction
+
+- [ ] **EXTR-01**: LLM identifies and extracts multiple items from a single group photo
+- [ ] **EXTR-02**: LLM extracts item name for each identified item
+- [ ] **EXTR-03**: LLM suggests category for each item, matching existing workspace categories
+- [ ] **EXTR-04**: LLM generates description for each identified item
+- [ ] **EXTR-05**: LLM populates metadata fields based on the matched category's schema definition
+- [ ] **EXTR-06**: LLM provides confidence score per extracted field
+- [ ] **EXTR-07**: LLM suggests new categories when items don't match existing ones (user confirms during review)
+
+### Spatial Inference
+
+- [ ] **SPAT-01**: LLM infers item location from photo context, matching existing workspace locations
+- [ ] **SPAT-02**: LLM suggests new locations when photo context doesn't match existing ones (user confirms during review)
+- [ ] **SPAT-03**: LLM infers one-level parent-child relationships (container + contents, e.g., tote → items inside)
+
+### Review & Confirmation
+
+- [ ] **REVW-01**: User sees all proposed items with cropped thumbnails before any are created
+- [ ] **REVW-02**: User can edit any extracted field (name, category, description, metadata, location) before accepting
+- [ ] **REVW-03**: User can accept or reject individual proposed items
+- [ ] **REVW-04**: User can accept all proposed items at once (batch action)
+- [ ] **REVW-05**: User sees visual mapping of each proposed item to its region in the original photo
+
+### Pipeline Experience
+
+- [ ] **PIPE-01**: User sees pipeline progress indicator (uploading → segmenting → extracting → ready for review)
+- [ ] **PIPE-02**: Backend processes entire pipeline (upload, segment, LLM extract) — no client-side ML
+- [ ] **PIPE-03**: Pipeline persists intermediate state so failures don't require full re-processing
+
+## v2 Requirements
+
+Deferred to future release. Tracked but not in current roadmap.
+
+### Batch Processing
+
+- **BTCH-01**: User can upload multiple images in a single ingestion session
+- **BTCH-02**: User can process images of every room for bulk inventory setup
+
+### Data Quality
+
+- **QUAL-01**: System detects potential duplicate items against existing inventory
+- **QUAL-02**: System extracts EXIF GPS data for automatic location inference
+- **QUAL-03**: System warns user about low-quality images (blurry, dark) before processing
+
+### Workflow
+
+- **WKFL-01**: User can view history of past ingestion sessions
+- **WKFL-02**: User can undo/revert all items created from a specific ingestion session
+- **WKFL-03**: User can re-process an image with different settings or categories
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Real-time camera stream analysis | Massively complex, battery-draining. Capture-then-process is the right pattern. |
+| Barcode/QR code scanning | Different problem domain, different libraries. Separate feature if needed. |
+| Auto-creation without review | Users explicitly want review-before-creation. Trust and data quality require it. |
+| Client-side ML models | Adds bundle size, inconsistent across devices. Backend processing is simpler. |
+| Image editing/annotation | Out of scope — users can re-take photos. |
+| Video frame extraction | Different input modality, massively more complex. Photos only. |
+| Multi-level nesting inference | One level of container-contents only for v1. Deeper nesting adds ambiguity. |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| IMGS-01 | — | Pending |
+| IMGS-02 | — | Pending |
+| IMGS-03 | — | Pending |
+| IMGS-04 | — | Pending |
+| UPLD-01 | — | Pending |
+| UPLD-02 | — | Pending |
+| UPLD-03 | — | Pending |
+| UPLD-04 | — | Pending |
+| UPLD-05 | — | Pending |
+| EXTR-01 | — | Pending |
+| EXTR-02 | — | Pending |
+| EXTR-03 | — | Pending |
+| EXTR-04 | — | Pending |
+| EXTR-05 | — | Pending |
+| EXTR-06 | — | Pending |
+| EXTR-07 | — | Pending |
+| SPAT-01 | — | Pending |
+| SPAT-02 | — | Pending |
+| SPAT-03 | — | Pending |
+| REVW-01 | — | Pending |
+| REVW-02 | — | Pending |
+| REVW-03 | — | Pending |
+| REVW-04 | — | Pending |
+| REVW-05 | — | Pending |
+| PIPE-01 | — | Pending |
+| PIPE-02 | — | Pending |
+| PIPE-03 | — | Pending |
+
+**Coverage:**
+- v1 requirements: 27 total
+- Mapped to phases: 0
+- Unmapped: 27 ⚠️
+
+---
+*Requirements defined: 2026-04-03*
+*Last updated: 2026-04-03 after initial definition*
