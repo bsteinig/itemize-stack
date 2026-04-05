@@ -16,9 +16,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Image Upload
 
-- [ ] **UPLD-01**: User can capture image via device camera in the app
+- [x] **UPLD-01**: User can capture image via device camera in the app
 - [x] **UPLD-02**: User can upload image file from device storage
-- [ ] **UPLD-03**: User sees image preview before submitting for processing
+- [x] **UPLD-03**: User sees image preview before submitting for processing
 - [x] **UPLD-04**: User sees upload progress indicator during image transfer
 - [x] **UPLD-05**: Backend validates image format (JPEG, PNG, WebP, HEIC) and size limits
 
@@ -95,9 +95,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | IMGS-02 | Phase 1 | Complete |
 | IMGS-03 | Phase 1 | Complete |
 | IMGS-04 | Phase 1 | Complete |
-| UPLD-01 | Phase 2 | Pending |
+| UPLD-01 | Phase 2 | Complete |
 | UPLD-02 | Phase 2 | Complete |
-| UPLD-03 | Phase 2 | Pending |
+| UPLD-03 | Phase 2 | Complete |
 | UPLD-04 | Phase 2 | Complete |
 | UPLD-05 | Phase 2 | Complete |
 | PIPE-02 | Phase 2 | Complete |

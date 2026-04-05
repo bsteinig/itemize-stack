@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-04-05T17:03:36.711Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-04-05T17:11:11.943Z"
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -51,6 +51,7 @@ Plan: 3 of 3
 | Phase 01 P02 | 9min | 3 tasks | 15 files |
 | Phase 02 P00 | 1min | 1 tasks | 3 files |
 | Phase 02 P01 | 15min | 2 tasks | 10 files |
+| Phase 02 P02 | 4min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,9 @@ Recent decisions affecting current work:
 - [Phase 02]: Sharp metadata for format validation over MIME type — more reliable, catches disguised files
 - [Phase 02]: Raw original stored before variants (PIPE-03 recovery) — if variant generation fails, original survives
 - [Phase 02]: Better Auth sign-up API for integration test auth — manual session insertion doesn't work with Better Auth's session lookup
+- [Phase 02]: XHR over fetch for upload progress — fetch API does not support upload.onprogress
+- [Phase 02]: HEIC extension fallback validation — iOS reports empty file.type for HEIC files
+- [Phase 02]: Page-level state machine for /ingest — explicit states for multi-step upload flow
 
 ### Pending Todos
 
@@ -96,6 +100,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T17:03:36.684Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-04-05T17:11:11.940Z
+Stopped at: Completed 02-02-PLAN.md
 Resume file: None
