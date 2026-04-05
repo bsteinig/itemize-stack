@@ -43,11 +43,12 @@ Plans:
   2. User sees progress feedback during image upload
   3. System validates image format (JPEG, PNG, WebP, HEIC) and size, rejecting unsupported files with clear error messages
   4. Backend pipeline processes images through staged steps, persisting intermediate state so failures don't require full re-upload
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 02-01: TBD
-- [ ] 02-02: TBD
+- [ ] 02-00-PLAN.md — Wave 0: Test scaffolds for ingest route, pipeline service, and upload utility
+- [ ] 02-01-PLAN.md — Backend: pipeline_runs schema, ingest pipeline service, POST /api/ingest route
+- [ ] 02-02-PLAN.md — Frontend: /ingest page with upload zone, preview, progress, and error handling
 
 ### Phase 3: LLM Extraction & Spatial Inference
 **Goal**: The system intelligently extracts structured inventory data from uploaded photos — identifying multiple items, categorizing them against workspace context, populating metadata, and inferring spatial relationships
