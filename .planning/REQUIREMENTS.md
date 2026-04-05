@@ -17,10 +17,10 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Image Upload
 
 - [ ] **UPLD-01**: User can capture image via device camera in the app
-- [ ] **UPLD-02**: User can upload image file from device storage
+- [x] **UPLD-02**: User can upload image file from device storage
 - [ ] **UPLD-03**: User sees image preview before submitting for processing
-- [ ] **UPLD-04**: User sees upload progress indicator during image transfer
-- [ ] **UPLD-05**: Backend validates image format (JPEG, PNG, WebP, HEIC) and size limits
+- [x] **UPLD-04**: User sees upload progress indicator during image transfer
+- [x] **UPLD-05**: Backend validates image format (JPEG, PNG, WebP, HEIC) and size limits
 
 ### AI Extraction
 
@@ -49,8 +49,8 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Pipeline Experience
 
 - [ ] **PIPE-01**: User sees pipeline progress indicator (uploading → segmenting → extracting → ready for review)
-- [ ] **PIPE-02**: Backend processes entire pipeline (upload, segment, LLM extract) — no client-side ML
-- [ ] **PIPE-03**: Pipeline persists intermediate state so failures don't require full re-processing
+- [x] **PIPE-02**: Backend processes entire pipeline (upload, segment, LLM extract) — no client-side ML
+- [x] **PIPE-03**: Pipeline persists intermediate state so failures don't require full re-processing
 
 ## v2 Requirements
 
@@ -96,12 +96,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | IMGS-03 | Phase 1 | Complete |
 | IMGS-04 | Phase 1 | Complete |
 | UPLD-01 | Phase 2 | Pending |
-| UPLD-02 | Phase 2 | Pending |
+| UPLD-02 | Phase 2 | Complete |
 | UPLD-03 | Phase 2 | Pending |
-| UPLD-04 | Phase 2 | Pending |
-| UPLD-05 | Phase 2 | Pending |
-| PIPE-02 | Phase 2 | Pending |
-| PIPE-03 | Phase 2 | Pending |
+| UPLD-04 | Phase 2 | Complete |
+| UPLD-05 | Phase 2 | Complete |
+| PIPE-02 | Phase 2 | Complete |
+| PIPE-03 | Phase 2 | Complete |
 | EXTR-01 | Phase 3 | Pending |
 | EXTR-02 | Phase 3 | Pending |
 | EXTR-03 | Phase 3 | Pending |

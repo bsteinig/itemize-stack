@@ -46,7 +46,7 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 02-00-PLAN.md — Wave 0: Test scaffolds for ingest route, pipeline service, and upload utility
+- [x] 02-00-PLAN.md — Wave 0: Test scaffolds for ingest route, pipeline service, and upload utility
 - [ ] 02-01-PLAN.md — Backend: pipeline_runs schema, ingest pipeline service, POST /api/ingest route
 - [ ] 02-02-PLAN.md — Frontend: /ingest page with upload zone, preview, progress, and error handling
 
