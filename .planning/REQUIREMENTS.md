@@ -10,7 +10,7 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Image Storage
 
 - [x] **IMGS-01**: System stores cropped thumbnail images associated with created items
-- [ ] **IMGS-02**: Item images display in existing inventory list and detail views
+- [x] **IMGS-02**: Item images display in existing inventory list and detail views
 - [x] **IMGS-03**: Images served via presigned URLs (CDN-ready, not direct filesystem access)
 - [x] **IMGS-04**: Entity images table supports items, categories, and locations (foundational schema)
 
@@ -92,7 +92,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | IMGS-01 | Phase 1 | Complete |
-| IMGS-02 | Phase 1 | Pending |
+| IMGS-02 | Phase 1 | Complete |
 | IMGS-03 | Phase 1 | Complete |
 | IMGS-04 | Phase 1 | Complete |
 | UPLD-01 | Phase 2 | Pending |

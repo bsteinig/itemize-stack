@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-04-05T02:56:08.653Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-04-05T03:08:38.156Z"
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -48,6 +48,7 @@ Plan: 3 of 3
 *Updated after each plan completion*
 | Phase 01 P00 | 1min | 1 tasks | 3 files |
 | Phase 01 P01 | 23min | 2 tasks | 11 files |
+| Phase 01 P02 | 9min | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -63,6 +64,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Fixed pre-existing test helper: PG migrations to SQLite conversion with now() function, boolean wrapping, and ALTER TABLE stripping
 - [Phase 01]: StorageProvider interface established for future S3 swap — LocalStorageProvider implemented for v1
 - [Phase 01]: Image variants: original + thumbnail(200px) + display(800px) all in WebP format via Sharp
+- [Phase 01]: Image URLs computed in resolvers (/api/images/:id/:variant), not stored in DB — keeps URLs flexible
+- [Phase 01]: Auth-gated image serving: session cookie + workspace membership check before file streaming
+- [Phase 01]: Cache-Control: private, max-age=31536000, immutable for image responses — images immutable once stored
 
 ### Pending Todos
 
@@ -86,6 +90,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T02:56:08.651Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-04-05T03:08:38.153Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
