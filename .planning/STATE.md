@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-04-05T17:16:08.894Z"
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-04-05T21:34:46.469Z"
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 9
+  completed_plans: 8
 ---
 
 # Project State
@@ -19,12 +19,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-03)
 
 **Core value:** A single photo turns into fully populated inventory entries — no manual data entry.
-**Current focus:** Phase 02 — upload-pipeline-architecture
+**Current focus:** Phase 03 — llm-extraction-spatial-inference
 
 ## Current Position
 
-Phase: 3
-Plan: Not started
+Phase: 03 (llm-extraction-spatial-inference) — EXECUTING
+Plan: 3 of 3
 
 ## Performance Metrics
 
@@ -52,6 +52,8 @@ Plan: Not started
 | Phase 02 P00 | 1min | 1 tasks | 3 files |
 | Phase 02 P01 | 15min | 2 tasks | 10 files |
 | Phase 02 P02 | 4min | 3 tasks | 7 files |
+| Phase 03 P00 | 8min | 2 tasks | 9 files |
+| Phase 03 P01 | 42min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -77,6 +79,12 @@ Recent decisions affecting current work:
 - [Phase 02]: XHR over fetch for upload progress — fetch API does not support upload.onprogress
 - [Phase 02]: HEIC extension fallback validation — iOS reports empty file.type for HEIC files
 - [Phase 02]: Page-level state machine for /ingest — explicit states for multi-step upload flow
+- [Phase 03]: ALTER TABLE ADD COLUMN preserved in pgToSqlite test helper (SQLite supports ADD COLUMN but not other ALTERs)
+- [Phase 03]: GOOGLE_API_KEY as optional env var — server starts without it, LLM calls fail gracefully
+- [Phase 03]: JSONB columns (bounding_box, extracted_metadata, user_edits) for flexible LLM output storage
+- [Phase 03]: Zod schemas use z.array(metadataFieldSchema) not z.record() per POC validation
+- [Phase 03]: Context builder VISUAL_TYPES set: string/number/boolean/select/multi-select (D-09)
+- [Phase 03]: Crop service applies 10% padding (D-14) with clamping; stores thumbnail+display variants
 
 ### Pending Todos
 
@@ -100,6 +108,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T17:11:11.940Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-04-05T21:34:46.467Z
+Stopped at: Completed 03-01-PLAN.md
 Resume file: None

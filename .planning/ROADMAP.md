@@ -62,8 +62,8 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 03-00-PLAN.md — Wave 0: Dependencies, proposed_items schema, migration, pipeline types, test scaffolds
-- [ ] 03-01-PLAN.md — Extraction types, Zod schemas, context builder, crop service, proposed-items repo
+- [x] 03-00-PLAN.md — Wave 0: Dependencies, proposed_items schema, migration, pipeline types, test scaffolds
+- [x] 03-01-PLAN.md — Extraction types, Zod schemas, context builder, crop service, proposed-items repo
 - [ ] 03-02-PLAN.md — LLM service (two-pass + retry), pipeline integration, pipeline-runs repo update
 
 ### Phase 4: Review UI & Item Creation
