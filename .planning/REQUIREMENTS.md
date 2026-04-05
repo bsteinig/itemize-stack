@@ -26,15 +26,15 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [x] **EXTR-01**: LLM identifies and extracts multiple items from a single group photo
 - [ ] **EXTR-02**: LLM extracts item name for each identified item
-- [ ] **EXTR-03**: LLM suggests category for each item, matching existing workspace categories
+- [x] **EXTR-03**: LLM suggests category for each item, matching existing workspace categories
 - [ ] **EXTR-04**: LLM generates description for each identified item
-- [ ] **EXTR-05**: LLM populates metadata fields based on the matched category's schema definition
-- [ ] **EXTR-06**: LLM provides confidence score per extracted field
+- [x] **EXTR-05**: LLM populates metadata fields based on the matched category's schema definition
+- [x] **EXTR-06**: LLM provides confidence score per extracted field
 - [x] **EXTR-07**: LLM suggests new categories when items don't match existing ones (user confirms during review)
 
 ### Spatial Inference
 
-- [ ] **SPAT-01**: LLM infers item location from photo context, matching existing workspace locations
+- [x] **SPAT-01**: LLM infers item location from photo context, matching existing workspace locations
 - [x] **SPAT-02**: LLM suggests new locations when photo context doesn't match existing ones (user confirms during review)
 - [x] **SPAT-03**: LLM infers one-level parent-child relationships (container + contents, e.g., tote → items inside)
 
@@ -104,12 +104,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PIPE-03 | Phase 2 | Complete |
 | EXTR-01 | Phase 3 | Complete |
 | EXTR-02 | Phase 3 | Pending |
-| EXTR-03 | Phase 3 | Pending |
+| EXTR-03 | Phase 3 | Complete |
 | EXTR-04 | Phase 3 | Pending |
-| EXTR-05 | Phase 3 | Pending |
-| EXTR-06 | Phase 3 | Pending |
+| EXTR-05 | Phase 3 | Complete |
+| EXTR-06 | Phase 3 | Complete |
 | EXTR-07 | Phase 3 | Complete |
-| SPAT-01 | Phase 3 | Pending |
+| SPAT-01 | Phase 3 | Complete |
 | SPAT-02 | Phase 3 | Complete |
 | SPAT-03 | Phase 3 | Complete |
 | REVW-01 | Phase 4 | Pending |
