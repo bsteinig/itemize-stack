@@ -27,9 +27,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   1. User can see images displayed on items in both inventory list and detail views
   2. Images load via served URLs that are CDN-ready (not direct filesystem paths)
   3. System can store and associate images with items, categories, and locations as distinct entities
-**Plans:** 2 plans
+**Plans:** 3 plans
 
 Plans:
+- [ ] 01-00-PLAN.md — Wave 0: Test scaffolds for image processing, entity-images repo, and image serving route
 - [ ] 01-01-PLAN.md — Backend data layer: DB schema, storage abstraction, image processing, entity-images repository
 - [ ] 01-02-PLAN.md — API layer + frontend: DataLoader, GraphQL, auth-gated serving route, EntityMetadataCard image display
 
