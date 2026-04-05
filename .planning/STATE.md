@@ -1,3 +1,17 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0
+milestone_name: milestone
+status: unknown
+stopped_at: Completed 01-00-PLAN.md
+last_updated: "2026-04-05T02:32:48.045Z"
+progress:
+  total_phases: 4
+  completed_phases: 0
+  total_plans: 3
+  completed_plans: 1
+---
+
 # Project State
 
 ## Project Reference
@@ -5,20 +19,17 @@
 See: .planning/PROJECT.md (updated 2026-04-03)
 
 **Core value:** A single photo turns into fully populated inventory entries — no manual data entry.
-**Current focus:** Phase 1 — Image Storage Foundation
+**Current focus:** Phase 01 — image-storage-foundation
 
 ## Current Position
 
-Phase: 1 of 4 (Image Storage Foundation)
-Plan: 0 of ? in current phase
-Status: Ready to plan
-Last activity: 2026-04-03 — Roadmap created
-
-Progress: [░░░░░░░░░░] 0%
+Phase: 01 (image-storage-foundation) — EXECUTING
+Plan: 2 of 3
 
 ## Performance Metrics
 
 **Velocity:**
+
 - Total plans completed: 0
 - Average duration: —
 - Total execution time: 0 hours
@@ -30,10 +41,12 @@ Progress: [░░░░░░░░░░] 0%
 | - | - | - | - |
 
 **Recent Trend:**
+
 - Last 5 plans: —
 - Trend: —
 
 *Updated after each plan completion*
+| Phase 01 P00 | 1min | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -45,6 +58,7 @@ Recent decisions affecting current work:
 - [Roadmap]: 4-phase structure derived from requirement clusters (IMGS → UPLD/PIPE → EXTR/SPAT → REVW/PIPE-01)
 - [Roadmap]: SPAT requirements grouped with EXTR (same LLM service, same calls) rather than separate phase
 - [Roadmap]: PIPE-01 (progress indicator) placed in Phase 4 (frontend UX concern, not pipeline architecture)
+- [Phase 01]: Used it.todo() markers across 3 test files to establish 23-behavior test contract before implementation
 
 ### Pending Todos
 
@@ -52,12 +66,22 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Research]: LLM-native segmentation (bounding boxes vs SAM/YOLO) needs validation spike early in Phase 3
-- [Research]: Prompt optimization will require 2-3 iteration cycles in Phase 3
-- [Research]: Gemini 2.5 Flash pricing is low-confidence — log token usage from first integration
+- ~~[Research]: LLM-native segmentation (bounding boxes vs SAM/YOLO) needs validation spike early in Phase 3~~ → **RESOLVED by POC**: Gemini 2.5 Flash returns usable bounding boxes natively. No SAM/YOLO needed. Bounding boxes need ~10% padding for good crops.
+- ~~[Research]: Prompt optimization will require 2-3 iteration cycles in Phase 3~~ → **PARTIALLY RESOLVED by POC**: Key prompt patterns validated (item filtering, two-pass, array metadata). Production prompts will still need tuning with real workspace data.
+- ~~[Research]: Gemini 2.5 Flash pricing is low-confidence — log token usage from first integration~~ → **RESOLVED by POC**: ~4K-7.6K tokens/image, ~$0.002/image on paid tier. Free tier: 250 req/day, 10 req/min. Negligible cost.
+- [New]: Gemini structured output does NOT support `z.record()` with complex value schemas — must use `z.array()` of `{key, value, confidence}` objects. Critical for Phase 3 schema design.
+- [New]: Prompts must explicitly exclude furniture/fixtures or LLM identifies drawers, shelves, cabinets as inventory items. Must bake this into production prompt templates.
+
+### POC Artifacts
+
+- **Location:** `scripts/image-poc/` (standalone CLI, not coupled to app)
+- **Test results:** `scripts/image-poc/output/` (gitignored)
+- **Validated stack:** `ai@6.0.146`, `@ai-sdk/google@3.0.58`, `sharp@0.34.5`, `zod@3.25.76`
+- **Model:** `gemini-2.5-flash` (not preview builds — `gemini-2.5-flash-preview-*` models are deprecated)
+- **Prompt patterns:** See `scripts/image-poc/src/llm.ts` for validated system prompts and two-pass architecture
 
 ## Session Continuity
 
-Last session: 2026-04-03
-Stopped at: Roadmap created, ready to plan Phase 1
+Last session: 2026-04-05T02:32:48.043Z
+Stopped at: Completed 01-00-PLAN.md
 Resume file: None

@@ -30,7 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans:** 3 plans
 
 Plans:
-- [ ] 01-00-PLAN.md — Wave 0: Test scaffolds for image processing, entity-images repo, and image serving route
+- [x] 01-00-PLAN.md — Wave 0: Test scaffolds for image processing, entity-images repo, and image serving route
 - [ ] 01-01-PLAN.md — Backend data layer: DB schema, storage abstraction, image processing, entity-images repository
 - [ ] 01-02-PLAN.md — API layer + frontend: DataLoader, GraphQL, auth-gated serving route, EntityMetadataCard image display
 
