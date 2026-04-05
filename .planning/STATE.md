@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 01-00-PLAN.md
-last_updated: "2026-04-05T02:32:48.045Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-04-05T02:56:08.653Z"
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -24,7 +24,7 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 01 (image-storage-foundation) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 
 ## Performance Metrics
 
@@ -47,6 +47,7 @@ Plan: 2 of 3
 
 *Updated after each plan completion*
 | Phase 01 P00 | 1min | 1 tasks | 3 files |
+| Phase 01 P01 | 23min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -59,6 +60,9 @@ Recent decisions affecting current work:
 - [Roadmap]: SPAT requirements grouped with EXTR (same LLM service, same calls) rather than separate phase
 - [Roadmap]: PIPE-01 (progress indicator) placed in Phase 4 (frontend UX concern, not pipeline architecture)
 - [Phase 01]: Used it.todo() markers across 3 test files to establish 23-behavior test contract before implementation
+- [Phase 01]: Fixed pre-existing test helper: PG migrations to SQLite conversion with now() function, boolean wrapping, and ALTER TABLE stripping
+- [Phase 01]: StorageProvider interface established for future S3 swap — LocalStorageProvider implemented for v1
+- [Phase 01]: Image variants: original + thumbnail(200px) + display(800px) all in WebP format via Sharp
 
 ### Pending Todos
 
@@ -82,6 +86,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T02:32:48.043Z
-Stopped at: Completed 01-00-PLAN.md
+Last session: 2026-04-05T02:56:08.651Z
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
