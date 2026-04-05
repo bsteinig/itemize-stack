@@ -27,11 +27,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   1. User can see images displayed on items in both inventory list and detail views
   2. Images load via served URLs that are CDN-ready (not direct filesystem paths)
   3. System can store and associate images with items, categories, and locations as distinct entities
-**Plans**: TBD
+**Plans:** 2 plans
 
 Plans:
-- [ ] 01-01: TBD
-- [ ] 01-02: TBD
+- [ ] 01-01-PLAN.md — Backend data layer: DB schema, storage abstraction, image processing, entity-images repository
+- [ ] 01-02-PLAN.md — API layer + frontend: DataLoader, GraphQL, auth-gated serving route, EntityMetadataCard image display
 
 ### Phase 2: Upload & Pipeline Architecture
 **Goal**: Users can get images into the system via camera or file upload, and the backend processes them through a robust staged pipeline with failure recovery
