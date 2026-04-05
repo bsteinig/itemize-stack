@@ -59,11 +59,12 @@ Plans:
   2. Extracted categories match existing workspace categories, with new categories suggested when no match fits
   3. System populates metadata fields based on matched category schemas, with per-field confidence scores
   4. System infers item locations from photo context (matching existing or suggesting new) and identifies one-level parent-child relationships
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 03-01: TBD
-- [ ] 03-02: TBD
+- [ ] 03-00-PLAN.md — Wave 0: Dependencies, proposed_items schema, migration, pipeline types, test scaffolds
+- [ ] 03-01-PLAN.md — Extraction types, Zod schemas, context builder, crop service, proposed-items repo
+- [ ] 03-02-PLAN.md — LLM service (two-pass + retry), pipeline integration, pipeline-runs repo update
 
 ### Phase 4: Review UI & Item Creation
 **Goal**: Users can review, edit, and confirm AI-proposed items through a fast card-based triage interface that creates real inventory entries — the UX that makes the entire pipeline valuable
