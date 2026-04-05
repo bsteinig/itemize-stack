@@ -22,23 +22,23 @@ A single photo turns into fully populated inventory entries — no manual data e
 - ✓ Multi-workspace support with role-based access — existing
 - ✓ GraphQL API with DataLoader optimization — existing
 - ✓ Search across items, categories, and locations — existing
+- ✓ Entity image support in data model (items, categories, locations) — Phase 1
+- ✓ Image storage: cropped thumbnails/segments persisted and associated with created items — Phase 1
+- ✓ Image upload (camera capture and file upload) from frontend — Phase 2
+- ✓ Backend image processing pipeline (receive, store, segment, extract) — Phase 2
+- ✓ Image segmentation to identify individual items in group photos — Phase 3
+- ✓ LLM-based structured extraction: name, category, description, metadata fields — Phase 3
+- ✓ Category-schema-aware extraction (LLM receives existing category schemas as context) — Phase 3
+- ✓ Location inference from photo context, matching existing locations or suggesting new ones — Phase 3
+- ✓ One-level parent-child relationship inference (container + contents) — Phase 3
+- ✓ New category suggestion when items don't match existing categories — Phase 3
 
 ### Active
 
 <!-- New capabilities for the image ingestion pipeline -->
 
-- [ ] Image upload (camera capture and file upload) from frontend
-- [ ] Backend image processing pipeline (receive, store, segment, extract)
-- [ ] Image segmentation to identify individual items in group photos
-- [ ] LLM-based structured extraction: name, category, description, metadata fields
-- [ ] Category-schema-aware extraction (LLM receives existing category schemas as context)
-- [ ] Location inference from photo context, matching existing locations or suggesting new ones
-- [ ] One-level parent-child relationship inference (container + contents)
-- [ ] New category suggestion when items don't match existing categories
 - [ ] Review/confirmation UI showing proposed items before creation
 - [ ] User can edit, accept, or reject individual proposed items
-- [ ] Image storage: cropped thumbnails/segments persisted and associated with created items
-- [ ] Entity image support in data model (new capability — items, categories, locations)
 
 ### Out of Scope
 
@@ -113,4 +113,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-04 after POC validation*
+*Last updated: 2026-04-05 after Phase 3 completion*
