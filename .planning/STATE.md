@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-04-05T21:34:46.469Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-04-05T23:25:30.312Z"
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
 ---
 
 # Project State
@@ -54,6 +54,7 @@ Plan: 3 of 3
 | Phase 02 P02 | 4min | 3 tasks | 7 files |
 | Phase 03 P00 | 8min | 2 tasks | 9 files |
 | Phase 03 P01 | 42min | 2 tasks | 9 files |
+| Phase 03 P02 | 34min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -85,6 +86,8 @@ Recent decisions affecting current work:
 - [Phase 03]: Zod schemas use z.array(metadataFieldSchema) not z.record() per POC validation
 - [Phase 03]: Context builder VISUAL_TYPES set: string/number/boolean/select/multi-select (D-09)
 - [Phase 03]: Crop service applies 10% padding (D-14) with clamping; stores thumbnail+display variants
+- [Phase 03]: AI SDK v6 ImagePart uses mediaType property (not mimeType) — adapted from plan
+- [Phase 03]: Pipeline tests mock LLM service at module level for fast deterministic testing
 
 ### Pending Todos
 
@@ -108,6 +111,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-05T21:34:46.467Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-04-05T23:25:30.309Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None

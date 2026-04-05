@@ -25,9 +25,9 @@ Requirements for initial release. Each maps to roadmap phases.
 ### AI Extraction
 
 - [x] **EXTR-01**: LLM identifies and extracts multiple items from a single group photo
-- [ ] **EXTR-02**: LLM extracts item name for each identified item
+- [x] **EXTR-02**: LLM extracts item name for each identified item
 - [x] **EXTR-03**: LLM suggests category for each item, matching existing workspace categories
-- [ ] **EXTR-04**: LLM generates description for each identified item
+- [x] **EXTR-04**: LLM generates description for each identified item
 - [x] **EXTR-05**: LLM populates metadata fields based on the matched category's schema definition
 - [x] **EXTR-06**: LLM provides confidence score per extracted field
 - [x] **EXTR-07**: LLM suggests new categories when items don't match existing ones (user confirms during review)
@@ -103,9 +103,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PIPE-02 | Phase 2 | Complete |
 | PIPE-03 | Phase 2 | Complete |
 | EXTR-01 | Phase 3 | Complete |
-| EXTR-02 | Phase 3 | Pending |
+| EXTR-02 | Phase 3 | Complete |
 | EXTR-03 | Phase 3 | Complete |
-| EXTR-04 | Phase 3 | Pending |
+| EXTR-04 | Phase 3 | Complete |
 | EXTR-05 | Phase 3 | Complete |
 | EXTR-06 | Phase 3 | Complete |
 | EXTR-07 | Phase 3 | Complete |

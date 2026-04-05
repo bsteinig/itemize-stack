@@ -64,7 +64,7 @@ Plans:
 Plans:
 - [x] 03-00-PLAN.md — Wave 0: Dependencies, proposed_items schema, migration, pipeline types, test scaffolds
 - [x] 03-01-PLAN.md — Extraction types, Zod schemas, context builder, crop service, proposed-items repo
-- [ ] 03-02-PLAN.md — LLM service (two-pass + retry), pipeline integration, pipeline-runs repo update
+- [x] 03-02-PLAN.md — LLM service (two-pass + retry), pipeline integration, pipeline-runs repo update
 
 ### Phase 4: Review UI & Item Creation
 **Goal**: Users can review, edit, and confirm AI-proposed items through a fast card-based triage interface that creates real inventory entries — the UX that makes the entire pipeline valuable
