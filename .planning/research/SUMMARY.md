@@ -3,7 +3,39 @@
 **Project:** Itemize — Image Ingestion Milestone
 **Domain:** Image-to-structured-data LLM extraction for personal inventory management
 **Researched:** 2025-07-15 to 2025-07-18
-**Confidence:** HIGH
+**POC Validated:** 2026-04-04
+**Confidence:** HIGH — validated by working POC
+
+## POC Validation Results (2026-04-04)
+
+A CLI spike (`scripts/image-poc/`) validated the core research recommendations against real photos. Three test scenarios: desk electronics (4 items), workshop tools (7 items), and a bookshelf with mixed decor/books (8 items).
+
+**What the research got right:**
+- ✅ Gemini 2.5 Flash is the right primary model — quality, cost, and bounding box support all confirmed
+- ✅ Vercel AI SDK v6 `generateText` + `Output.object()` works for structured vision extraction
+- ✅ Two-pass extraction avoids context explosion — lightweight pass 1, focused pass 2
+- ✅ ID-based entity matching works — LLM returns existing category/location IDs reliably
+- ✅ New category/location suggestion works — LLM suggests "Home Decor", "Fasteners", etc. when no match
+- ✅ sharp handles EXIF rotation and bounding box cropping well
+- ✅ Cost is negligible (~$0.002/image paid, free tier sufficient for testing)
+
+**What the research got wrong or missed:**
+- ⚠️ `z.record()` with complex value schemas fails with Gemini — returns empty `{}`. Must use `z.array({key, value, confidence})` instead. This is a critical implementation detail not covered in research.
+- ⚠️ Model name `gemini-2.5-flash-preview-05-20` from research is deprecated. Current model: `gemini-2.5-flash`
+- ⚠️ Prompts must explicitly exclude furniture/fixtures/shelving or LLM identifies drawers as items. Research mentioned "ambiguous segmentation granularity" but not this specific failure mode.
+- ⚠️ Bounding boxes need ~10% padding — raw crops clip item edges. Research didn't cover this.
+- ℹ️ Research estimated ~$0.15/1M input tokens; actual paid pricing is $0.30/1M input, $2.50/1M output (still cheap)
+
+**Performance baselines (from POC):**
+| Metric | Value |
+|--------|-------|
+| Items per image | 4-8 (tested) |
+| Latency (two-pass) | 10-28s |
+| Tokens per image | 4K-7.6K |
+| Cost per image (paid) | ~$0.002 |
+| Category matching accuracy | High (correct ID selection with 9 fixtures) |
+| Metadata fill rate | ~60-80% of visual fields populated |
+| Bounding box quality | Good with 10% padding |
 
 ## Executive Summary
 
