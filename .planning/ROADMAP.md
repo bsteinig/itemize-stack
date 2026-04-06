@@ -76,11 +76,13 @@ Plans:
   3. User can accept or reject individual items, or batch-accept all at once
   4. User sees pipeline progress from upload through segmentation and extraction to review-ready state
   5. Accepted items appear in the inventory as fully populated entries with associated images
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 04-01: TBD
-- [ ] 04-02: TBD
+- [ ] 04-00-PLAN.md — Wave 0: Test scaffolds, GraphQL schema additions, pipeline images route
+- [ ] 04-01-PLAN.md — Backend resolvers (review service), frontend data hooks + invalidation registry
+- [ ] 04-02-PLAN.md — Pipeline stepper component + ingest page modifications (PIPE-01)
+- [ ] 04-03-PLAN.md — Complete review page UI (route, cards, overlay, fields, combobox, accept/reject flow)
 
 ## Progress
 
