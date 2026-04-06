@@ -1,5 +1,5 @@
 ---
-status: complete
+status: diagnosed
 phase: 04-review-ui-item-creation
 source: [04-VERIFICATION.md]
 started: 2026-04-06T01:52:00Z
@@ -54,11 +54,14 @@ blocked: 4
 ## Gaps
 
 - truth: "SVG rect elements accurately outline each detected item, adjusting to responsive container via preserveAspectRatio"
-  status: failed
+  status: fixed
   reason: "User reported: Uploaded images, found items, got the 'redirecting' message and the url changed but no UI changes occurred — review page not rendering"
   severity: blocker
   test: 1
-  root_cause: ""
-  artifacts: []
-  missing: []
+  root_cause: "ingest.tsx acts as TanStack Router layout parent for ingest.$pipelineRunId.tsx but lacked <Outlet /> — child route component never rendered"
+  artifacts:
+    - path: "itemize-web/src/routes/_app/_layout/ingest.tsx"
+      issue: "Missing Outlet import and rendering for child routes"
+  missing:
+    - "Added useMatch + Outlet conditional rendering"
   debug_session: ""
