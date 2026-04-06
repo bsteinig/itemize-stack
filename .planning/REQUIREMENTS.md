@@ -41,7 +41,7 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Review & Confirmation
 
 - [x] **REVW-01**: User sees all proposed items with cropped thumbnails before any are created
-- [ ] **REVW-02**: User can edit any extracted field (name, category, description, metadata, location) before accepting
+- [x] **REVW-02**: User can edit any extracted field (name, category, description, metadata, location) before accepting
 - [x] **REVW-03**: User can accept or reject individual proposed items
 - [x] **REVW-04**: User can accept all proposed items at once (batch action)
 - [x] **REVW-05**: User sees visual mapping of each proposed item to its region in the original photo
@@ -113,7 +113,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SPAT-02 | Phase 3 | Complete |
 | SPAT-03 | Phase 3 | Complete |
 | REVW-01 | Phase 4 | Complete |
-| REVW-02 | Phase 4 | Pending |
+| REVW-02 | Phase 4 | Complete |
 | REVW-03 | Phase 4 | Complete |
 | REVW-04 | Phase 4 | Complete |
 | REVW-05 | Phase 4 | Complete |

@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-stopped_at: Completed 04-00-PLAN.md
-last_updated: "2026-04-06T02:03:14.409Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-04-06T02:06:36.649Z"
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 13
-  completed_plans: 11
+  completed_plans: 12
 ---
 
 # Project State
@@ -24,7 +24,7 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 04 (review-ui-item-creation) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 
 ## Performance Metrics
 
@@ -57,6 +57,7 @@ Plan: 3 of 4
 | Phase 03 P02 | 34min | 2 tasks | 5 files |
 | Phase 04 P02 | 4min | 2 tasks | 2 files |
 | Phase 04 P00 | 7min | 2 tasks | 5 files |
+| Phase 04 P01 | 8min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -94,6 +95,8 @@ Recent decisions affecting current work:
 - [Phase 04]: currentStage is approximate during processing — actual stage-by-stage progress would require WebSocket/SSE (out of scope for v1)
 - [Phase 04]: Used StorageProvider.retrieve() instead of plan's .read() — adapted to actual interface
 - [Phase 04]: Added scalar JSON + GraphQLScalarType resolver for extractedMetadata/userEdits JSON fields
+- [Phase 04]: Service-layer pattern for review: review-service.ts encapsulates multi-step accept transaction chain keeping resolvers thin and testable
+- [Phase 04]: Containers-first ordering in batch accept: isContainer=true sorted before children for parent ID mapping
 
 ### Pending Todos
 
@@ -117,6 +120,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-06T02:03:14.407Z
-Stopped at: Completed 04-00-PLAN.md
+Last session: 2026-04-06T02:06:36.647Z
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None
