@@ -12,7 +12,7 @@ A single photo turns into fully populated inventory entries — no manual data e
 
 ### Validated
 
-<!-- Existing capabilities confirmed by codebase analysis -->
+<!-- Capabilities validated during v1.0 milestone -->
 
 - ✓ Item CRUD with metadata, soft deletion, and workspace scoping — existing
 - ✓ Category system with custom metadata schemas — existing
@@ -22,23 +22,24 @@ A single photo turns into fully populated inventory entries — no manual data e
 - ✓ Multi-workspace support with role-based access — existing
 - ✓ GraphQL API with DataLoader optimization — existing
 - ✓ Search across items, categories, and locations — existing
-- ✓ Entity image support in data model (items, categories, locations) — Phase 1
-- ✓ Image storage: cropped thumbnails/segments persisted and associated with created items — Phase 1
-- ✓ Image upload (camera capture and file upload) from frontend — Phase 2
-- ✓ Backend image processing pipeline (receive, store, segment, extract) — Phase 2
-- ✓ Image segmentation to identify individual items in group photos — Phase 3
-- ✓ LLM-based structured extraction: name, category, description, metadata fields — Phase 3
-- ✓ Category-schema-aware extraction (LLM receives existing category schemas as context) — Phase 3
-- ✓ Location inference from photo context, matching existing locations or suggesting new ones — Phase 3
-- ✓ One-level parent-child relationship inference (container + contents) — Phase 3
-- ✓ New category suggestion when items don't match existing categories — Phase 3
+- ✓ Entity image support in data model (items, categories, locations) — v1.0 Phase 1
+- ✓ Image storage: cropped thumbnails/segments persisted and associated with created items — v1.0 Phase 1
+- ✓ Image upload (camera capture and file upload) from frontend — v1.0 Phase 2
+- ✓ Backend image processing pipeline (receive, store, segment, extract) — v1.0 Phase 2
+- ✓ Image segmentation to identify individual items in group photos — v1.0 Phase 3
+- ✓ LLM-based structured extraction: name, category, description, metadata fields — v1.0 Phase 3
+- ✓ Category-schema-aware extraction (LLM receives existing category schemas as context) — v1.0 Phase 3
+- ✓ Location inference from photo context, matching existing locations or suggesting new ones — v1.0 Phase 3
+- ✓ One-level parent-child relationship inference (container + contents) — v1.0 Phase 3
+- ✓ New category suggestion when items don't match existing categories — v1.0 Phase 3
+- ✓ Review/confirmation UI showing proposed items before creation — v1.0 Phase 4
+- ✓ User can edit, accept, or reject individual proposed items — v1.0 Phase 4
 
 ### Active
 
-<!-- New capabilities for the image ingestion pipeline -->
+<!-- Requirements for next milestone -->
 
-- [ ] Review/confirmation UI showing proposed items before creation
-- [ ] User can edit, accept, or reject individual proposed items
+(None yet — define with `/gsd-new-milestone`)
 
 ### Out of Scope
 
@@ -54,22 +55,9 @@ A single photo turns into fully populated inventory entries — no manual data e
 
 **Existing stack:** Fastify + Mercurius GraphQL backend, React + TanStack Router frontend, PostgreSQL with Drizzle ORM, nginx gateway. All entities belong to a workspace (multi-tenant). Soft deletion pattern throughout.
 
-**New infrastructure needed:** Image storage (likely local filesystem or S3-compatible for v1), vision-capable LLM API integration (provider TBD — optimize for structured output quality), image processing library for segmentation/cropping.
+**v1.0 shipped:** Full image ingestion pipeline — photo upload → LLM extraction (Gemini 2.5 Flash) → review UI with accept/reject → inventory creation. Entity images with Sharp-based WebP variant generation, local filesystem storage, auth-gated serving. Pipeline stepper UI, source photo overlay with SVG bounding boxes, editable proposed item cards, category/location combobox, confidence badges, delayed commit with undo toasts.
 
-**Data model gap:** No image/asset support exists on entities today. This milestone must introduce image storage as a foundational capability before the ingestion pipeline can associate images with items.
-
-**LLM integration approach:** Structured output (JSON schema). The LLM is a stateless extraction function — backend builds a prompt with the image, existing categories (with metadata schemas), and existing locations. LLM returns typed JSON. Backend validates, frontend displays for review, user confirms.
-
-**POC validated (2026-04-04):** CLI spike in `scripts/image-poc/` confirmed the core pipeline works. Gemini 2.5 Flash with Vercel AI SDK v6, two-pass extraction (identify → metadata), sharp for bounding box cropping. Tested with electronics, tools, and a bookshelf with mixed items (books, decor, lantern). Key findings:
-- Multi-item identification is reliable (4-8 items per photo, correct categorization)
-- Category matching by ID works well — LLM correctly uses existing category IDs and suggests new categories when nothing fits
-- Metadata extraction requires array-based Zod schemas (`z.array({key, value, confidence})`), NOT `z.record()` — Gemini returns empty `{}` for record types
-- Location inference from visual context is accurate (office, garage, living room)
-- Brand detection works when logos are visible (CRAFTSMAN, Apple)
-- Bounding boxes need ~10% padding for good crops
-- Prompt must explicitly exclude furniture/shelving/fixtures or LLM identifies drawers as items
-- Cost is negligible: ~$0.002/image on paid tier, free tier allows ~125 two-pass extractions/day
-- Latency: 10-28s per image (two-pass), acceptable for async pipeline
+**Tech additions in v1.0:** Sharp (image processing), Vercel AI SDK v6 (LLM integration), Gemini 2.5 Flash (vision model), local filesystem storage provider (S3-compatible interface).
 
 ## Constraints
 
@@ -84,16 +72,18 @@ A single photo turns into fully populated inventory entries — no manual data e
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Structured output over tool calling | Simpler, more predictable, keeps backend in control of domain logic | ✅ Validated — POC confirmed `generateText` + `Output.object()` works reliably |
-| Backend-only pipeline | Keep client simple, centralize expensive operations, easier to optimize | — Pending |
-| One-level nesting inference | Reduces complexity while still capturing obvious container relationships | — Pending |
-| Single image per session | Simpler UX and pipeline for v1, batch can come later | — Pending |
-| Review before creation | Users confirm/edit proposed items — never auto-create without approval | — Pending |
+| Backend-only pipeline | Keep client simple, centralize expensive operations, easier to optimize | ✅ Validated — v1.0 shipped with all processing server-side |
+| One-level nesting inference | Reduces complexity while still capturing obvious container relationships | ✅ Validated — container/contents detection works well |
+| Single image per session | Simpler UX and pipeline for v1, batch can come later | ✅ Validated — clean UX flow, no confusion |
+| Review before creation | Users confirm/edit proposed items — never auto-create without approval | ✅ Validated — card-based triage with accept/reject + undo |
 | LLM suggests new categories/locations | More useful extraction, user confirms during review step | ✅ Validated — POC showed LLM correctly suggests "Home Decor", "Fasteners", "Personal Care" etc. |
 | Gemini 2.5 Flash as primary LLM | Best cost/quality ratio for vision tasks, native bounding boxes, ~$0.002/image | ✅ Validated — POC confirmed quality, latency (10-28s), negligible cost |
 | Two-pass extraction (identify → metadata) | Avoids context explosion; send full category schemas only for matched categories | ✅ Validated — POC showed reliable metadata extraction with focused context |
 | Array-based Zod schemas for metadata | Gemini returns empty `{}` for `z.record()` with complex value types | ✅ Validated — `z.array({key, value, confidence})` works, `z.record()` does not |
 | Explicit item-filtering in prompts | LLM identifies furniture/fixtures as items without guidance | ✅ Validated — prompt must say "portable objects only, NOT furniture/shelving" |
 | 10% padding on bounding box crops | Raw LLM bounding boxes clip item edges | ✅ Validated — padding produces better thumbnails |
+| Delayed commit with undo | Prevent accidental accepts, let user course-correct | ✅ Validated — 5s toast with Undo works well |
+| Directory-based image storage | Variants as sibling files in a directory (not suffix pattern) | ✅ Validated — cleaner than `key-variant.webp`, works for both entity and pipeline images |
 
 ## Evolution
 
@@ -113,4 +103,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-06 after Phase 4 completion — Review UI for item creation complete (REVW-01–05, PIPE-01 validated)*
+*Last updated: 2026-04-06 after v1.0 milestone — Image Ingestion Pipeline shipped*
