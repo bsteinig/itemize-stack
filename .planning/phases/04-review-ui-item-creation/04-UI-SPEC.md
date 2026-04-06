@@ -52,14 +52,14 @@ Exceptions:
 | Role | Size | Weight | Line Height | Usage |
 |------|------|--------|-------------|-------|
 | Body | 14px (`text-sm`) | 400 (regular) | 1.5 (20px) | Field values, description text, metadata values |
-| Label | 12px (`text-xs`) | 500 (medium) | 1.33 (16px) | Field labels, confidence badge text, stepper step labels |
-| Heading | 16px (`text-base`) | 600 (semibold) | 1.25 (20px) | Proposed item name, container group header |
-| Display | 24px (`text-2xl` on mobile) / 28px on desktop | 700 (bold) | 1.2 | Page title "Review Items" — uses `font-display` (Fraunces) |
+| Label | 12px (`text-xs`) | 400 (regular) | 1.33 (16px) | Field labels, confidence badge text, stepper step labels |
+| Heading | 16px (`text-base`) | 600 (semibold) | 1.25 (20px) | Proposed item name, container group header, empty state heading |
+| Display | 24px (`text-2xl` on mobile) / 28px on desktop | 600 (semibold) | 1.2 | Page title "Review Items" — uses `font-display` (Fraunces) |
 
 Additional typographic rules:
-- Stepper step labels: 12px medium, uppercase tracking-wide (`tracking-wider`)
-- "Accept All" button text: 14px medium — follows existing Button component `text-sm font-medium`
-- Empty state heading: 20px (`text-xl`) semibold
+- Stepper step labels: 12px regular, uppercase tracking-wide (`tracking-wider`)
+- "Accept All" button text: 14px regular — follows existing Button component `text-sm font-normal`
+- Empty state heading: uses Heading role — 16px (`text-base`) semibold
 - Empty state body: 14px (`text-sm`) regular, `text-muted-foreground`
 
 ---
@@ -138,6 +138,10 @@ All colors reference existing CSS custom properties from `styles.css`. No new co
 ---
 
 ## Layout Contract
+
+### Focal Point
+
+Primary focal point: **Source Photo with Bounding Box Overlay** — the visual anchor that demonstrates AI detection.
 
 ### Page structure (top to bottom):
 
@@ -296,7 +300,7 @@ When a card is accepted or rejected, it collapses using the CSS grid-template-ro
 | Empty state action | "Try Another Photo" |
 | Error state (load failure) | "Couldn't load review data" |
 | Error state body | "Something went wrong loading the proposed items. Please try again." |
-| Error state action | "Retry" |
+| Error state action | "Try Again" |
 | Stepper success flash | "Done! {N} items found" |
 | Stepper processing label | "Analyzing your photo…" |
 | Field label: name | "Name" |
