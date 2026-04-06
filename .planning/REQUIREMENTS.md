@@ -48,7 +48,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Pipeline Experience
 
-- [ ] **PIPE-01**: User sees pipeline progress indicator (uploading → segmenting → extracting → ready for review)
+- [x] **PIPE-01**: User sees pipeline progress indicator (uploading → segmenting → extracting → ready for review)
 - [x] **PIPE-02**: Backend processes entire pipeline (upload, segment, LLM extract) — no client-side ML
 - [x] **PIPE-03**: Pipeline persists intermediate state so failures don't require full re-processing
 
@@ -117,7 +117,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | REVW-03 | Phase 4 | Pending |
 | REVW-04 | Phase 4 | Pending |
 | REVW-05 | Phase 4 | Pending |
-| PIPE-01 | Phase 4 | Pending |
+| PIPE-01 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 27 total
