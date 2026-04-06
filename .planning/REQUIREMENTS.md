@@ -70,30 +70,30 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| GAPI-01 | — | Pending |
-| GAPI-02 | — | Pending |
-| GAPI-03 | — | Pending |
-| GAPI-04 | — | Pending |
-| GVIZ-01 | — | Pending |
-| GVIZ-02 | — | Pending |
-| GVIZ-03 | — | Pending |
-| GVIZ-04 | — | Pending |
-| GVIZ-05 | — | Pending |
-| GVIZ-06 | — | Pending |
-| GVIZ-07 | — | Pending |
-| GVIZ-08 | — | Pending |
-| GINT-01 | — | Pending |
-| GINT-02 | — | Pending |
-| GINT-03 | — | Pending |
-| GINT-04 | — | Pending |
-| GINT-05 | — | Pending |
-| GINT-06 | — | Pending |
-| GINT-07 | — | Pending |
+| GAPI-01 | Phase 05 | Pending |
+| GAPI-02 | Phase 05 | Pending |
+| GAPI-03 | Phase 05 | Pending |
+| GAPI-04 | Phase 05 | Pending |
+| GVIZ-01 | Phase 06 | Pending |
+| GVIZ-02 | Phase 06 | Pending |
+| GVIZ-03 | Phase 06 | Pending |
+| GVIZ-04 | Phase 06 | Pending |
+| GVIZ-05 | Phase 06 | Pending |
+| GVIZ-06 | Phase 06 | Pending |
+| GVIZ-07 | Phase 06 | Pending |
+| GVIZ-08 | Phase 06 | Pending |
+| GINT-01 | Phase 07 | Pending |
+| GINT-02 | Phase 07 | Pending |
+| GINT-03 | Phase 07 | Pending |
+| GINT-04 | Phase 07 | Pending |
+| GINT-05 | Phase 07 | Pending |
+| GINT-06 | Phase 07 | Pending |
+| GINT-07 | Phase 06 | Pending |
 
 **Coverage:**
-- v1.1 requirements: 18 total
-- Mapped to phases: 0
-- Unmapped: 18 ⚠️
+- v1.1 requirements: 19 total
+- Mapped to phases: 19
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-04-06*
