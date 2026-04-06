@@ -82,7 +82,7 @@ Plans:
 - [x] 04-00-PLAN.md — Wave 0: Test scaffolds, GraphQL schema additions, pipeline images route
 - [x] 04-01-PLAN.md — Backend resolvers (review service), frontend data hooks + invalidation registry
 - [x] 04-02-PLAN.md — Pipeline stepper component + ingest page modifications (PIPE-01)
-- [ ] 04-03-PLAN.md — Complete review page UI (route, cards, overlay, fields, combobox, accept/reject flow)
+- [x] 04-03-PLAN.md — Complete review page UI (route, cards, overlay, fields, combobox, accept/reject flow)
 
 ## Progress
 
