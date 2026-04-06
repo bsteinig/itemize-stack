@@ -1,503 +1,860 @@
-# Architecture Patterns: Image Ingestion Pipeline
+# Architecture Patterns: Graph Visualization Integration
 
-**Domain:** Image-to-inventory pipeline integration with existing Fastify/GraphQL/PostgreSQL backend
+**Domain:** Force-directed graph visualization for inventory relationship exploration
 **Researched:** 2025-07-14
-**Confidence:** HIGH — based on concrete codebase analysis, existing patterns confirmed
+**Confidence:** HIGH — based on concrete codebase analysis, library verification, existing pattern alignment
 
 ## Recommended Architecture
 
-The image ingestion pipeline integrates as a **new vertical slice** alongside existing CRUD operations. It introduces two new concerns — file I/O (image upload/storage) and external API calls (LLM) — that don't fit the existing GraphQL mutation pattern. The architecture adds a REST upload endpoint, a service-layer pipeline orchestrator, a file storage abstraction, and an LLM integration layer, while reusing the existing repo/schema/validation layers for entity creation.
+The graph visualizer integrates as a **read-only view layer** over existing inventory data. Unlike the image ingestion pipeline (v1.0) which added new write paths and processing concerns, the graph adds only: one new GraphQL query, one new repo function, one frontend route, and a visualization component. No new database tables, no new backend services, no new data flows.
 
-### High-Level Flow
+The architecture's core decision is **computing the graph shape (nodes + edges) server-side** in a single optimized query, then rendering client-side with `react-force-graph-2d`.
 
-```
-┌─────────────┐     POST /api/ingest      ┌──────────────────────┐
-│  React UI   │ ──── (multipart file) ──→  │  Fastify REST Route  │
-│  (capture/  │                            │  (ingest.ts)         │
-│   upload)   │                            └──────────┬───────────┘
-└──────┬──────┘                                       │
-       │                                              │ authenticate, validate
-       │                                              ▼
-       │                                   ┌──────────────────────┐
-       │                                   │  Ingestion Service   │
-       │                                   │  (pipeline orches.)  │
-       │                                   └──────────┬───────────┘
-       │                                              │
-       │                          ┌───────────────────┼──────────────────┐
-       │                          ▼                   ▼                  ▼
-       │                  ┌──────────────┐  ┌─────────────────┐  ┌────────────┐
-       │                  │ File Storage  │  │ Segmentation    │  │  LLM       │
-       │                  │ Service       │  │ Service         │  │  Service   │
-       │                  │ (store orig,  │  │ (identify items │  │  (extract  │
-       │                  │  crops)       │  │  in image)      │  │  data)     │
-       │                  └──────────────┘  └─────────────────┘  └────────────┘
-       │                                              │
-       │                                              ▼
-       │         GraphQL mutation             ┌──────────────────────┐
-       │  ◄─── (createItemsFromIngestion) ── │  Ingestion Session   │
-       │                                      │  (DB: pending items) │
-       │         GET proposals                └──────────────────────┘
-       │  ◄─── (query ingestionSession) ──────────────┘
-       │
-       ▼
-┌─────────────┐     GraphQL mutations     ┌──────────────────────┐
-│  Review UI  │ ──── (accept/edit/reject) │  Existing Repo Layer │
-│  (confirm   │         per item          │  (items, categories, │
-│   items)    │                           │   locations, etc.)   │
-└─────────────┘                           └──────────────────────┘
-```
+### Why Server-Side Graph Assembly
+
+The alternative — fetching items, categories, locations, and tags separately via existing queries and assembling the graph client-side — was considered and rejected:
+
+1. **Multiple round trips** — 4+ separate GraphQL queries vs. 1 dedicated query
+2. **Redundant data transfer** — existing queries return full entity fields (description, metadata, timestamps) that the graph doesn't need; a dedicated query returns only `id`, `label`, `type`, and relationship IDs
+3. **Edge computation is SQL-native** — foreign keys (`category_id`, `location_id`, `parent_id`) and the `tag_instances` junction table map directly to edges; SQL joins compute this in milliseconds
+4. **Frontend simplicity** — the component receives `{ nodes, edges }` and renders; no assembly logic
 
 ### Component Boundaries
 
-| Component | Responsibility | Location | Communicates With |
-|-----------|---------------|----------|-------------------|
-| **Upload Route** | REST endpoint: receive multipart image, authenticate, kick off pipeline | `src/routes/ingest.ts` | Auth layer, Ingestion Service |
-| **Ingestion Service** | Orchestrate pipeline steps in order, manage ingestion session state | `src/services/ingestion/pipeline.ts` | File Storage, Segmentation, LLM, Ingestion Repo |
-| **File Storage Service** | Store/retrieve images (original + crops), generate URLs | `src/services/storage/` | Filesystem or S3-compatible |
-| **Segmentation Service** | Detect individual items in image, produce bounding boxes + crops | `src/services/ingestion/segmentation.ts` | File Storage (to read source, write crops) |
-| **LLM Service** | Build prompt with image + context, call vision LLM, parse structured output | `src/services/ingestion/llm.ts` | External LLM API |
-| **Ingestion Repo** | CRUD for ingestion sessions and proposed items | `src/repo/ingestion.ts` | Database (Drizzle) |
-| **Ingestion Resolvers** | GraphQL queries/mutations for review UI | `src/graphql/` (added to existing) | Ingestion Repo, Existing Repos |
-| **Review UI** | Display proposed items, allow edit/accept/reject | `itemize-web/src/components/ingestion/` | GraphQL API |
-| **Entity Image Support** | New `images` table, association with items/categories/locations | `src/db/schema.ts` (extended) | Existing entity repos |
+| Component | Responsibility | Communicates With |
+|-----------|---------------|-------------------|
+| `repo/graph.ts` | SQL query: fetch all entities + relationships for a workspace, shape into nodes/edges | Database (Drizzle ORM) |
+| `graphql/schema.ts` (additions) | GraphQL types: `GraphData`, `GraphNode`, `GraphEdge`, enums | Schema definition only |
+| `graphql/resolvers.ts` (additions) | Resolver: auth check, delegate to repo | `repo/graph.ts`, `auth/context.ts` |
+| `hooks/graph/use-graph-data.ts` | TanStack Query hook: fetch + cache graph data | GraphQL API via `graphqlClient` |
+| `data/types/graph.ts` | TypeScript types for graph data | Type definitions only |
+| `data/fragments/graph.ts` | GraphQL query string | Query definition only |
+| `components/graph/GraphPage.tsx` | Container: layout, toolbar, state orchestration | Child components, hook |
+| `components/graph/GraphCanvas.tsx` | ForceGraph2D wrapper: rendering, interactions | `react-force-graph-2d` |
+| `components/graph/GraphToolbar.tsx` | Toggle controls for node type visibility | Parent via callbacks |
+| `routes/_app/_layout/graph.tsx` | Route definition, imports GraphPage | TanStack Router |
+| `constants/sidebar.ts` (modification) | Add graph nav entry | Sidebar navigation |
+| `lib/query-keys.ts` (addition) | `graphKeys` factory | TanStack Query cache |
 
-## Integration Points with Existing Architecture
-
-### What Stays the Same
-
-The pipeline's final output — creating items, categories, locations, and metadata — goes through the **existing repo functions**. The review UI calls existing `createItem`, `createCategory`, `createLocation` mutations (or new batch variants) with user-confirmed data. This means:
-
-- Existing Zod validation applies to final item creation
-- Existing DataLoaders work for querying created items
-- Existing workspace scoping and auth patterns apply
-- Existing soft-delete, history tracking, and audit trails apply
-
-### What's New
-
-1. **REST upload endpoint** — GraphQL doesn't handle multipart file uploads well. The existing codebase already has a REST precedent: `workspace-transfer.ts` uses `@fastify/multipart` for zip uploads. Follow the same pattern.
-
-2. **Service layer** — The existing `services/workspace-transfer/` provides a pattern for complex multi-step operations. The ingestion pipeline is a similar bounded service with its own orchestration logic.
-
-3. **Persistent session state** — New DB tables track the ingestion session (uploaded image, pipeline status, proposed items). This is new — the existing app is stateless request-response. But it's necessary because the pipeline is async-ish (upload → process → review → confirm).
-
-4. **External API calls** — LLM integration is the first external API dependency beyond auth. Needs retry logic, timeout handling, and cost awareness.
-
-5. **File storage** — First real file storage need. The existing `asset`/`assetType` fields on items/categories/locations are string URLs (emoji or icon references today). Real image storage needs a file storage layer.
-
-### Pattern: REST for Upload, GraphQL for Everything Else
-
-```
-Upload flow:  POST /api/ingest/upload  →  REST (multipart)
-              POST /api/ingest/:id/process  →  REST (triggers pipeline)
-
-Review flow:  query ingestionSession(id)  →  GraphQL
-              query proposedItems(sessionId)  →  GraphQL
-              mutation acceptProposedItem(id, edits)  →  GraphQL
-              mutation rejectProposedItem(id)  →  GraphQL
-              mutation confirmIngestionSession(id)  →  GraphQL
-```
-
-This mirrors the existing split: REST for `workspace-transfer` (file-heavy), GraphQL for everything else.
+---
 
 ## Data Flow
 
-### Phase 1: Upload
+### Complete Path: Database → Screen
 
 ```
-1. User captures/selects image in React UI
-2. Frontend POSTs multipart form to /api/ingest/upload
-3. Route authenticates via Better Auth (same pattern as workspace-transfer)
-4. Route validates workspace membership
-5. File Storage Service saves original image to disk/S3
-6. Ingestion Repo creates session record: { id, workspaceId, userId, status: 'uploaded', originalImagePath }
-7. Route returns { sessionId, status: 'uploaded' }
+PostgreSQL
+  │
+  ├── items table (id, name, category_id, location_id, parent_id, workspace_id, deleted)
+  ├── categories table (id, name, workspace_id, deleted)
+  ├── locations table (id, name, workspace_id, deleted)
+  ├── tags table (id, name, color, workspace_id)
+  └── tag_instances table (tag_id, node_type='item', node_id)
+         │
+         ▼
+repo/graph.ts — findGraphData(workspaceId)
+  │  Single function, 2-3 SQL queries:
+  │  1. SELECT items (id, name, category_id, location_id, parent_id) WHERE workspace_id AND NOT deleted
+  │  2. SELECT categories (id, name) WHERE workspace_id AND NOT deleted
+  │  3. SELECT locations (id, name) WHERE workspace_id AND NOT deleted
+  │  4. SELECT tags + tag_instances for item tags in this workspace
+  │  
+  │  Assembles into: { nodes: GraphNode[], edges: GraphEdge[] }
+  │  - Every item → node (type: 'item')
+  │  - Every category referenced by items → node (type: 'category')
+  │  - Every location referenced by items → node (type: 'location')
+  │  - Every tag applied to items → node (type: 'tag')
+  │  - item.category_id → edge (type: 'category')
+  │  - item.location_id → edge (type: 'location')
+  │  - item.parent_id → edge (type: 'parent_child')
+  │  - tag_instances → edge (type: 'tag')
+  │  - connectionCount computed per node
+         │
+         ▼
+resolvers.ts — Query.graphData(workspaceId)
+  │  1. requireAuth(context.auth)
+  │  2. validate(workspaceIdParamSchema, args)
+  │  3. requireWorkspaceMembership(context.auth, workspaceId)
+  │  4. return findGraphData(workspaceId)
+         │
+         ▼
+GraphQL Response (JSON over HTTP)
+  │  { graphData: { nodes: [...], edges: [...] } }
+         │
+         ▼
+useGraphData(workspaceId) — TanStack Query hook
+  │  queryKey: graphKeys.data(workspaceId)
+  │  staleTime: 5 minutes (graph data changes infrequently during viewing)
+  │  Transforms GraphQL response → typed GraphData
+         │
+         ▼
+GraphPage.tsx — Container Component
+  │  State: { showCategories, showLocations, showTags, highlightedNodeId }
+  │  Filters nodes/edges based on toggle state
+  │  Passes filtered data + handlers to GraphCanvas
+         │
+         ▼
+GraphCanvas.tsx — ForceGraph2D Wrapper
+  │  Renders nodes as colored circles, sized by connectionCount
+  │  Click → highlight node + neighbors
+  │  Double-click → navigate to entity detail via TanStack Router
+         │
+         ▼
+HTML5 Canvas (rendered by force-graph library)
 ```
 
-### Phase 2: Process (Segment + Extract)
+### No DataLoader Needed
 
-```
-1. Frontend triggers processing: POST /api/ingest/:id/process (or automatic after upload)
-2. Ingestion Service loads session from DB
-3. Segmentation Service analyzes image:
-   a. If single item → one segment (full image)
-   b. If group → multiple segments with bounding boxes
-   c. Crops saved to File Storage, paths recorded
-4. For each segment:
-   a. LLM Service builds prompt:
-      - Segment image (base64 or URL)
-      - Existing categories with metadata schemas (from categories + metadataDefinitions repos)
-      - Existing locations (from locations repo)
-      - Instructions for structured JSON output
-   b. LLM returns structured data per segment:
-      { name, description, categoryMatch: { existing: id } | { new: { name, description } },
-        locationMatch: { existing: id } | { new: { name } },
-        metadata: { [key]: value },
-        parentRelationship: { isContainer: bool, containedSegmentIndices: [] } }
-   c. Ingestion Service validates LLM output with Zod
-5. Proposed items saved to DB via Ingestion Repo
-6. Session status → 'ready_for_review'
-7. Frontend polls or is notified → loads review UI
-```
+The graph query fetches all data at once (batch by workspace), not entity-by-entity. DataLoaders solve N+1 in nested resolution (e.g., Item → Category → Items). The graph query is flat — one repo call returns the complete structure. No new loaders required.
 
-### Phase 3: Review + Create
+---
 
-```
-1. Frontend queries ingestionSession(id) → gets proposed items
-2. User reviews each proposed item:
-   a. Edit name, description, category, location, metadata
-   b. Accept or reject individual items
-   c. Adjust parent-child relationships
-3. User confirms session
-4. For each accepted item:
-   a. Create new categories/locations if proposed (via existing repos)
-   b. Create item via existing createItem repo function
-   c. Set metadata via existing metadata repo functions
-   d. Associate stored image crop with created item
-   e. Set parent-child relationships
-5. Session status → 'completed'
-6. Frontend navigates to created items
-```
+## GraphQL Schema Additions
 
-## New Database Tables
+```graphql
+# New types added to schema.ts
 
-### Ingestion Sessions
+enum GraphNodeType {
+  item
+  category
+  location
+  tag
+}
 
-```sql
-ingestion_sessions (
-  id              text PRIMARY KEY,
-  workspace_id    text NOT NULL REFERENCES workspaces(id),
-  user_id         text NOT NULL REFERENCES users(id),
-  status          text NOT NULL,  -- 'uploaded' | 'processing' | 'segmenting' | 'extracting' | 'ready_for_review' | 'confirmed' | 'failed'
-  original_image_path  text NOT NULL,
-  error_message   text,
-  created_at      timestamptz NOT NULL DEFAULT now(),
-  updated_at      timestamptz NOT NULL DEFAULT now()
-)
+enum GraphEdgeType {
+  category       # Item → Category
+  location       # Item → Location
+  parent_child   # Parent Item → Child Item
+  tag            # Item → Tag
+}
+
+type GraphNode {
+  id: ID!
+  label: String!
+  type: GraphNodeType!
+  connectionCount: Int!
+  # Optional entity image for richer rendering
+  thumbnailUrl: String
+}
+
+type GraphEdge {
+  source: ID!
+  target: ID!
+  type: GraphEdgeType!
+}
+
+type GraphData {
+  nodes: [GraphNode!]!
+  edges: [GraphEdge!]!
+}
+
+# Addition to Query type
+extend type Query {
+  graphData(workspaceId: ID!): GraphData!
+}
 ```
 
-### Proposed Items (Pipeline Output)
+**Design decisions:**
+- **`GraphNode.id` uses entity IDs directly** — Items already have UUIDs; categories, locations, and tags also have text IDs. If a category and item could theoretically have the same ID (unlikely with UUIDs), prefix with type: `category:abc123`. However, since all IDs are UUIDs generated via `uuid v4`, collisions are essentially impossible. Use raw IDs for simplicity.
+- **`thumbnailUrl` is optional** — For items with primary images, include the thumbnail URL so nodes can optionally render images. Categories and locations may also have images. This data is already in `entity_images` table and can be joined in the same query.
+- **No pagination** — Graph must render all entities simultaneously. For workspaces with 1000+ items, the query returns all of them. This is acceptable because: (a) the payload is small (~100 bytes per node, ~50 bytes per edge), (b) personal inventory rarely exceeds a few hundred items, (c) canvas rendering handles thousands of nodes. If scale becomes an issue later, add a `limit` parameter.
+- **Edges reference node IDs, not objects** — Keeps the payload flat and small. The frontend maps source/target strings to node objects for the graph library.
 
-```sql
-proposed_items (
-  id              text PRIMARY KEY,
-  session_id      text NOT NULL REFERENCES ingestion_sessions(id),
-  segment_index   integer NOT NULL,
-  crop_image_path text,
-  status          text NOT NULL,  -- 'pending' | 'accepted' | 'rejected' | 'created'
+---
 
-  -- Extracted data (editable by user during review)
-  name            text NOT NULL,
-  description     text,
-  quantity        integer DEFAULT 1,
-  condition       text,
+## Backend Integration Points
 
-  -- Category resolution
-  category_id     text REFERENCES categories(id),  -- matched existing
-  new_category_name  text,                          -- suggested new
-  new_category_description text,
+### New File: `src/repo/graph.ts`
 
-  -- Location resolution
-  location_id     text REFERENCES locations(id),    -- matched existing
-  new_location_name  text,                          -- suggested new
+Follows the existing repository pattern (cf. `repo/items.ts`, `repo/categories.ts`):
 
-  -- Parent-child
-  proposed_parent_index  integer,  -- index of parent in same session
-
-  -- Extracted metadata as JSON (validated on creation)
-  extracted_metadata  text,  -- JSON: { definitionKey: value, ... }
-
-  -- LLM confidence
-  confidence      real,
-
-  -- After creation
-  created_item_id text REFERENCES items(id),
-
-  created_at      timestamptz NOT NULL DEFAULT now(),
-  updated_at      timestamptz NOT NULL DEFAULT now()
-)
-```
-
-### Entity Images (Foundational)
-
-```sql
-entity_images (
-  id              text PRIMARY KEY,
-  entity_type     text NOT NULL,  -- 'item' | 'category' | 'location'
-  entity_id       text NOT NULL,
-  image_path      text NOT NULL,
-  thumbnail_path  text,
-  mime_type       text NOT NULL,
-  width           integer,
-  height          integer,
-  size_bytes      integer,
-  source          text NOT NULL,  -- 'ingestion' | 'manual_upload'
-  position        integer DEFAULT 0,
-  created_at      timestamptz NOT NULL DEFAULT now()
-)
-```
-
-This table decouples image storage from the existing `asset`/`assetType` fields (which are used for emoji/icon assets today). Entity images are a new, richer concept.
-
-## Patterns to Follow
-
-### Pattern 1: Service-Layer Pipeline (Follow workspace-transfer precedent)
-
-**What:** Complex multi-step operations live in `src/services/`, not in resolvers or repos.
-**Why:** The existing workspace-transfer feature already established this pattern. The ingestion pipeline is analogous — a multi-step process with its own validation, orchestration, and error handling.
-
-**Structure:**
-```
-src/services/ingestion/
-  pipeline.ts       — orchestrates upload → segment → extract → save
-  segmentation.ts   — image analysis and cropping
-  llm.ts            — prompt building, API call, response parsing
-  prompt.ts         — prompt templates and context building
-  types.ts          — shared types for pipeline
-src/services/storage/
-  index.ts          — storage interface
-  local.ts          — local filesystem implementation
-  s3.ts             — S3 implementation (later)
-```
-
-### Pattern 2: REST for File Operations, GraphQL for Data
-
-**What:** Use REST routes for multipart uploads (like workspace-transfer does), expose review/CRUD via GraphQL.
-**Why:** GraphQL multipart uploads are non-standard and complex. The codebase already uses this split pattern. `@fastify/multipart` is already installed.
-
-**Example:**
 ```typescript
-// src/routes/ingest.ts — follows workspace-transfer.ts pattern
-export async function ingestionRoutes(fastify: FastifyInstance) {
-  fastify.post('/api/ingest/upload', async (request, reply) => {
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
-      return reply.status(401).send({ error: 'Unauthorized' });
+// src/repo/graph.ts
+import { getDb } from '../db/index.js';
+import { items, categories, locations, tags, tagInstances, entityImages } from '../db/schema.js';
+import { eq, and, inArray } from 'drizzle-orm';
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: 'item' | 'category' | 'location' | 'tag';
+  connectionCount: number;
+  thumbnailUrl?: string;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  type: 'category' | 'location' | 'parent_child' | 'tag';
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export async function findGraphData(workspaceId: string): Promise<GraphData> {
+  const db = await getDb();
+
+  // 1. Fetch all non-deleted items (minimal fields)
+  const allItems = await db
+    .select({
+      id: items.id,
+      name: items.name,
+      categoryId: items.categoryId,
+      locationId: items.locationId,
+      parentId: items.parentId,
+    })
+    .from(items)
+    .where(and(eq(items.workspaceId, workspaceId), eq(items.deleted, false)));
+
+  // 2. Fetch categories and locations used by these items
+  const categoryIds = [...new Set(allItems.map(i => i.categoryId).filter(Boolean))] as string[];
+  const locationIds = [...new Set(allItems.map(i => i.locationId).filter(Boolean))] as string[];
+
+  const [allCategories, allLocations] = await Promise.all([
+    categoryIds.length > 0
+      ? db.select({ id: categories.id, name: categories.name })
+          .from(categories)
+          .where(and(inArray(categories.id, categoryIds), eq(categories.deleted, false)))
+      : Promise.resolve([]),
+    locationIds.length > 0
+      ? db.select({ id: locations.id, name: locations.name })
+          .from(locations)
+          .where(and(inArray(locations.id, locationIds), eq(locations.deleted, false)))
+      : Promise.resolve([]),
+  ]);
+
+  // 3. Fetch tag relationships for items in this workspace
+  const itemIds = allItems.map(i => i.id);
+  const tagRelations = itemIds.length > 0
+    ? await db
+        .select({
+          tagId: tagInstances.tagId,
+          nodeId: tagInstances.nodeId,
+          tagName: tags.name,
+          tagColor: tags.color,
+        })
+        .from(tagInstances)
+        .innerJoin(tags, eq(tagInstances.tagId, tags.id))
+        .where(
+          and(
+            eq(tagInstances.nodeType, 'item'),
+            inArray(tagInstances.nodeId, itemIds),
+            eq(tags.workspaceId, workspaceId)
+          )
+        )
+    : [];
+
+  // 4. Assemble nodes and edges
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  const connectionCounts = new Map<string, number>();
+
+  const incrementConnection = (id: string) => {
+    connectionCounts.set(id, (connectionCounts.get(id) || 0) + 1);
+  };
+
+  // Item nodes
+  for (const item of allItems) {
+    nodes.push({ id: item.id, label: item.name, type: 'item', connectionCount: 0 });
+
+    if (item.categoryId) {
+      edges.push({ source: item.id, target: item.categoryId, type: 'category' });
+      incrementConnection(item.id);
+      incrementConnection(item.categoryId);
     }
-    const data = await request.file();
-    // ... validate, store, create session
+    if (item.locationId) {
+      edges.push({ source: item.id, target: item.locationId, type: 'location' });
+      incrementConnection(item.id);
+      incrementConnection(item.locationId);
+    }
+    if (item.parentId && allItems.some(i => i.id === item.parentId)) {
+      edges.push({ source: item.parentId, target: item.id, type: 'parent_child' });
+      incrementConnection(item.id);
+      incrementConnection(item.parentId);
+    }
+  }
+
+  // Category nodes
+  for (const cat of allCategories) {
+    nodes.push({ id: cat.id, label: cat.name, type: 'category', connectionCount: 0 });
+  }
+
+  // Location nodes
+  for (const loc of allLocations) {
+    nodes.push({ id: loc.id, label: loc.name, type: 'location', connectionCount: 0 });
+  }
+
+  // Tag nodes and edges
+  const uniqueTags = new Map<string, { name: string; color: string }>();
+  for (const rel of tagRelations) {
+    uniqueTags.set(rel.tagId, { name: rel.tagName, color: rel.tagColor });
+    edges.push({ source: rel.nodeId, target: rel.tagId, type: 'tag' });
+    incrementConnection(rel.nodeId);
+    incrementConnection(rel.tagId);
+  }
+  for (const [tagId, tag] of uniqueTags) {
+    nodes.push({ id: tagId, label: tag.name, type: 'tag', connectionCount: 0 });
+  }
+
+  // Apply connection counts
+  for (const node of nodes) {
+    node.connectionCount = connectionCounts.get(node.id) || 0;
+  }
+
+  return { nodes, edges };
+}
+```
+
+**Key decisions in the repo function:**
+- **Only fetches items that are NOT deleted** — consistent with all other repo functions' soft-delete filtering
+- **Only includes categories/locations/tags that are actually referenced** — orphan categories with no items don't appear in the graph (reduces visual noise)
+- **Parent-child edges validate that parent exists in the result set** — if a parent item is in a different workspace or deleted, the edge is omitted
+- **Connection count computed server-side** — avoids client having to iterate edges to size nodes
+
+### Resolver Addition
+
+Add to `resolvers.ts` Query block, following the exact pattern of existing resolvers like `items()`:
+
+```typescript
+graphData: async (
+  _parent: unknown,
+  args: { workspaceId: string },
+  context: Context
+) => {
+  requireAuth(context.auth);
+  const validatedArgs = validate(workspaceIdParamSchema, args);
+  await requireWorkspaceMembership(context.auth, validatedArgs.workspaceId);
+  return findGraphData(validatedArgs.workspaceId);
+},
+```
+
+This follows the established pattern: auth → validate → authorize → repo call.
+
+### Validation
+
+Use the existing `workspaceIdParamSchema` (already defined in `validation/schemas.ts`) — no new validation schemas needed. The `graphData` query takes only `workspaceId`.
+
+---
+
+## Frontend Integration Points
+
+### New Files (8 files total)
+
+| File | Purpose | Pattern Follows |
+|------|---------|-----------------|
+| `src/data/types/graph.ts` | TypeScript interfaces for graph data | `data/types/item.ts` |
+| `src/data/fragments/graph.ts` | GraphQL query string | `data/fragments/item.ts` |
+| `src/data/transformers/graph.ts` | Transform GraphQL response → typed data | `data/transformers/item.ts` |
+| `src/hooks/graph/use-graph-data.ts` | TanStack Query hook | `hooks/items/use-items-by-workspace.ts` |
+| `src/hooks/graph/index.ts` | Barrel export | `hooks/items/index.ts` |
+| `src/components/graph/GraphPage.tsx` | Container component with state | `routes/_app/_layout/dashboard.tsx` (similar layout) |
+| `src/components/graph/GraphCanvas.tsx` | ForceGraph2D wrapper | New (no existing equivalent) |
+| `src/components/graph/GraphToolbar.tsx` | Toggle controls UI | Existing shadcn patterns |
+| `src/routes/_app/_layout/graph.tsx` | Route file | `routes/_app/_layout/dashboard.tsx` |
+
+### Modified Files (3 files)
+
+| File | Change | Scope |
+|------|--------|-------|
+| `src/lib/query-keys.ts` | Add `graphKeys` factory | ~5 lines |
+| `src/constants/sidebar.ts` | Add graph nav item | ~4 lines |
+| `src/data/types/index.ts` | Re-export graph types | 1 line |
+| `src/data/transformers/index.ts` | Re-export graph transformer | 1 line |
+| `src/data/fragments/index.ts` | Re-export graph fragment | 1 line |
+| `src/data/index.ts` | Already re-exports via barrel | No change needed |
+
+### Query Key Factory Addition
+
+```typescript
+// Addition to src/lib/query-keys.ts
+
+export const graphKeys = {
+  all: () => ['graph'] as const,
+  data: (workspaceId: string | number) =>
+    ['graph', 'data', workspaceId] as const,
+};
+```
+
+### Data Types
+
+```typescript
+// src/data/types/graph.ts
+
+export type GraphNodeType = 'item' | 'category' | 'location' | 'tag';
+export type GraphEdgeType = 'category' | 'location' | 'parent_child' | 'tag';
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: GraphNodeType;
+  connectionCount: number;
+  thumbnailUrl?: string;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  type: GraphEdgeType;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+```
+
+### GraphQL Fragment
+
+```typescript
+// src/data/fragments/graph.ts
+
+export const GRAPH_DATA_QUERY = `
+  query GraphData($workspaceId: ID!) {
+    graphData(workspaceId: $workspaceId) {
+      nodes {
+        id
+        label
+        type
+        connectionCount
+        thumbnailUrl
+      }
+      edges {
+        source
+        target
+        type
+      }
+    }
+  }
+`;
+```
+
+### TanStack Query Hook
+
+```typescript
+// src/hooks/graph/use-graph-data.ts
+
+import { useQuery } from '@tanstack/react-query';
+import { graphqlClient } from '../../lib/graphql-client';
+import { graphKeys } from '../../lib/query-keys';
+import { GRAPH_DATA_QUERY } from '@/data';
+import type { GraphData } from '@/data';
+
+interface GraphDataResponse {
+  graphData: GraphData;
+}
+
+export function useGraphData(workspaceId: string) {
+  return useQuery<GraphData>({
+    queryKey: graphKeys.data(workspaceId),
+    queryFn: async () => {
+      const data = await graphqlClient.request<GraphDataResponse>(
+        GRAPH_DATA_QUERY,
+        { workspaceId }
+      );
+      return data.graphData;
+    },
+    enabled: !!workspaceId,
+    staleTime: 5 * 60 * 1000, // 5 minutes — graph data changes infrequently while viewing
   });
 }
 ```
 
-### Pattern 3: Zod Validation for LLM Output
+### Invalidation Strategy
 
-**What:** Define a Zod schema for the expected LLM response and validate before storing.
-**Why:** LLMs produce inconsistent output. Zod validation is already the standard in this codebase. Treating LLM output as untrusted external input (which it is) fits the existing pattern perfectly.
+Graph data should be invalidated when inventory data changes. Add to existing mutation hooks' `onSuccess` callbacks:
 
-**Example:**
 ```typescript
-// src/services/ingestion/types.ts
-const llmExtractionSchema = z.object({
-  items: z.array(z.object({
-    name: z.string().min(1),
-    description: z.string().optional(),
-    category: z.union([
-      z.object({ existingId: z.string() }),
-      z.object({ suggestedName: z.string(), suggestedDescription: z.string().optional() }),
-    ]),
-    location: z.union([
-      z.object({ existingId: z.string() }),
-      z.object({ suggestedName: z.string() }),
-    ]).optional(),
-    metadata: z.record(z.unknown()).optional(),
-    confidence: z.number().min(0).max(1),
-  })),
-  relationships: z.array(z.object({
-    parentIndex: z.number(),
-    childIndices: z.array(z.number()),
-  })).optional(),
+// In mutation hooks (create/update/delete item, category, location, tag):
+queryClient.invalidateQueries({ queryKey: graphKeys.all() });
+```
+
+This is consistent with how existing mutations already invalidate related query keys (e.g., creating an item invalidates `itemKeys.all()`). The invalidation is workspace-scoped via the query key structure.
+
+---
+
+## Frontend Component Architecture
+
+### Route File
+
+```typescript
+// src/routes/_app/_layout/graph.tsx
+import { createFileRoute } from '@tanstack/react-router';
+import { GraphPage } from '@/components/graph/GraphPage';
+
+export const Route = createFileRoute('/_app/_layout/graph')({
+  component: GraphPage,
 });
 ```
 
-### Pattern 4: Context Injection for LLM Prompts
+This follows the exact pattern of `dashboard.tsx`, `search.tsx`, etc.
 
-**What:** Load existing categories (with metadata schemas) and locations from the database to include in the LLM prompt, giving the model knowledge of the user's existing taxonomy.
-**Why:** This is the key differentiator — the LLM maps items to the user's existing categories and populates the right metadata fields. Without context, it just guesses generic categories.
+### GraphPage (Container)
 
-**Flow:**
+Responsibilities:
+- Fetch graph data via `useGraphData`
+- Manage UI state (toggles, highlights)
+- Filter nodes/edges based on toggle state before passing to canvas
+- Handle loading/error states
+
+```
+GraphPage
+├── Loading state (skeleton or spinner)
+├── Empty state (no items yet)
+├── GraphToolbar
+│   ├── Toggle: Categories (on/off)
+│   ├── Toggle: Locations (on/off)
+│   └── Toggle: Tags (on/off)
+└── GraphCanvas
+    └── ForceGraph2D (from react-force-graph-2d)
+```
+
+**State shape:**
+
 ```typescript
-async function buildExtractionContext(workspaceId: string) {
-  const categories = await findCategoriesByWorkspaceId(workspaceId);
-  const locations = await findLocationsByWorkspaceId(workspaceId);
-
-  // For each category, load its metadata schema
-  const categorySchemas = await Promise.all(
-    categories.map(async (cat) => ({
-      id: cat.id,
-      name: cat.name,
-      description: cat.description,
-      metadataFields: await findMetadataDefinitionsByCategoryId(cat.id),
-    }))
-  );
-
-  return { categorySchemas, locations };
+interface GraphUIState {
+  showCategories: boolean;     // Default: true
+  showLocations: boolean;      // Default: true
+  showTags: boolean;           // Default: false (to reduce initial visual noise)
+  highlightedNodeId: string | null;
+  highlightedNeighborIds: Set<string>;  // Computed from edges when node highlighted
 }
 ```
+
+**Filtering logic:**
+
+```typescript
+function filterGraphData(
+  data: GraphData,
+  state: GraphUIState
+): GraphData {
+  const hiddenTypes = new Set<GraphNodeType>();
+  if (!state.showCategories) hiddenTypes.add('category');
+  if (!state.showLocations) hiddenTypes.add('location');
+  if (!state.showTags) hiddenTypes.add('tag');
+
+  const visibleNodes = data.nodes.filter(n => !hiddenTypes.has(n.type));
+  const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
+  const visibleEdges = data.edges.filter(
+    e => visibleNodeIds.has(e.source) && visibleNodeIds.has(e.target)
+  );
+
+  return { nodes: visibleNodes, edges: visibleEdges };
+}
+```
+
+### GraphCanvas (Renderer)
+
+Wraps `react-force-graph-2d` with Itemize-specific rendering:
+
+```typescript
+// src/components/graph/GraphCanvas.tsx
+
+import ForceGraph2D from 'react-force-graph-2d';
+import { useCallback, useRef, useMemo } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import type { GraphData, GraphNode, GraphNodeType } from '@/data';
+
+// Color scheme by entity type (consistent with existing app colors)
+const NODE_COLORS: Record<GraphNodeType, string> = {
+  item: '#6366f1',       // Indigo — primary entity
+  category: '#f59e0b',   // Amber — organizational
+  location: '#10b981',   // Emerald — spatial
+  tag: '#8b5cf6',        // Violet — tagging
+};
+
+// Dimmed colors for non-highlighted nodes
+const NODE_COLORS_DIM: Record<GraphNodeType, string> = {
+  item: '#6366f133',
+  category: '#f59e0b33',
+  location: '#10b98133',
+  tag: '#8b5cf633',
+};
+
+interface GraphCanvasProps {
+  data: GraphData;
+  highlightedNodeId: string | null;
+  highlightedNeighborIds: Set<string>;
+  onNodeClick: (nodeId: string) => void;
+  onNodeDoubleClick: (node: GraphNode) => void;
+  width: number;
+  height: number;
+}
+```
+
+**Key rendering decisions:**
+
+1. **Node size** — Base radius 4px, scaled by `connectionCount`: `Math.sqrt(connectionCount) * 3 + 4`. This gives a visible but not overwhelming size difference.
+
+2. **Canvas rendering** — Use `nodeCanvasObject` callback for custom draw, not DOM overlays. Canvas is far more performant for hundreds of nodes.
+
+3. **Labels** — Draw node labels only when zoomed in past a threshold (or for highlighted nodes). Prevents label soup at full zoom-out.
+
+4. **Highlight behavior** — On click: set `highlightedNodeId`, compute neighbors from edges, dim all non-neighbor nodes to 20% opacity. Click on background clears highlight.
+
+5. **Double-click navigation** — Map node type to route:
+   - `item` → `/items/${id}`
+   - `category` → `/categories/${id}`
+   - `location` → `/locations/${id}`
+   - `tag` → `/tags/${id}`
+
+6. **Force configuration** — The library exposes d3-force parameters. Recommended starting config:
+   - `d3Force('charge').strength(-120)` — moderate repulsion
+   - `d3Force('link').distance(80)` — comfortable edge length
+   - `d3Force('center')` — keep graph centered
+   - `cooldownTicks(200)` — let simulation stabilize
+
+### GraphToolbar
+
+Uses existing shadcn/ui components (Toggle, ToggleGroup, or simple Buttons):
+
+```typescript
+// src/components/graph/GraphToolbar.tsx
+// Uses @radix-ui/react-toggle-group (already in package.json)
+```
+
+Renders horizontally above the canvas with icons + labels for each toggle.
+
+---
+
+## Visualization Library: react-force-graph-2d
+
+**Version:** 1.29.1 (latest, released Feb 2026)
+**License:** MIT
+**Bundle impact:** ~1.7MB unpacked (tree-shaken to significantly less)
+
+### Why react-force-graph-2d
+
+| Criterion | react-force-graph-2d | sigma.js + graphology | @xyflow/react | Raw d3-force |
+|-----------|---------------------|----------------------|---------------|-------------|
+| **Purpose** | Force-directed graphs ✅ | Large graph rendering | Node-based editors | Force simulation only |
+| **Rendering** | HTML5 Canvas | WebGL | SVG/HTML DOM | Manual |
+| **React integration** | Native component | @react-sigma/core wrapper | Native component | DIY |
+| **Force layout** | Built-in (d3-force) | ForceAtlas2 (separate pkg) | None built-in | Core library |
+| **Interaction** | Click, hover, zoom, drag built-in | Click, hover, zoom built-in | Drag, connect, resize | DIY |
+| **Scale sweet spot** | 10–5,000 nodes | 1,000–100,000+ nodes | 10–200 nodes | Any (no rendering) |
+| **Bundle size** | ~60KB gzipped (with deps) | ~150KB gzipped (sigma+graphology+layout) | ~100KB gzipped | ~15KB gzipped |
+| **Complexity** | Low (drop-in component) | Medium (graph model + renderer + layout) | Low but wrong tool | High (build everything) |
+| **Maintenance** | Active (4 releases in 2025) | Active | Very active | Stable (d3 v7) |
+
+**Decision: react-force-graph-2d** because:
+1. It's purpose-built for exactly the Obsidian-style force graph visualization requested
+2. Canvas-based rendering handles the expected scale (personal inventory: dozens to low hundreds of items) with headroom to spare
+3. Drop-in React component with ref-based imperative API for force configuration
+4. d3-force physics engine is the gold standard for force-directed layout
+5. Already shares some d3 dependencies with recharts (d3-array, d3-scale) — partial deduplication
+6. Simple API surface: pass `graphData`/`linkSource`/`linkTarget`/`nodeCanvasObject` and it works
+
+### Integration with Vite Chunking
+
+Add to `vite.config.ts` manual chunks to keep the graph library lazy-loaded:
+
+```typescript
+// Addition to manualChunks in vite.config.ts
+if (id.includes('node_modules/react-force-graph') ||
+    id.includes('node_modules/force-graph') ||
+    id.includes('node_modules/d3-force') ||
+    id.includes('node_modules/d3-drag') ||
+    id.includes('node_modules/d3-zoom') ||
+    id.includes('node_modules/d3-selection') ||
+    id.includes('node_modules/kapsule') ||
+    id.includes('node_modules/react-kapsule')) {
+  return 'force-graph';
+}
+```
+
+Combined with TanStack Router's `autoCodeSplitting: true`, the graph route and its dependencies are only loaded when the user navigates to `/graph`. Zero impact on initial bundle size.
+
+---
+
+## Patterns to Follow
+
+### Pattern 1: Repository Function for Read-Only Aggregate
+
+**What:** A single repo function that performs multiple queries and assembles a composite result, rather than one-query-per-entity functions.
+
+**When:** The consumer needs a cross-entity aggregate (like a graph) that doesn't map to a single table.
+
+**Why this pattern fits:** Existing repo functions are entity-centric (`findItemsByWorkspaceId`, `findCategoriesByWorkspaceId`). The graph needs data from 4+ tables assembled into a different shape. A dedicated function is cleaner than calling 4 repo functions from the resolver and assembling there.
+
+**Precedent:** `repo/search.ts` already does cross-entity queries with `searchAll()`.
+
+### Pattern 2: Computed Fields in Repo (connectionCount)
+
+**What:** Compute derived data (connection count) in the repo layer rather than returning raw data and computing client-side.
+
+**When:** The computation is trivial, prevents client-side iteration, and the client would always need it.
+
+**Why:** Every node always needs its connection count for sizing. Computing it alongside edge assembly avoids a second pass.
+
+### Pattern 3: Filtered Derived State in Container Component
+
+**What:** The container component (GraphPage) holds filter state and derives the filtered graph data, passing only visible data to the canvas component.
+
+**When:** UI toggles affect which subset of data is rendered, but the full dataset should stay cached.
+
+**Why:** If toggles filtered at the hook level, every toggle change would need a re-fetch or cache manipulation. Filtering in the container is instant (in-memory array filter) and keeps the cache clean.
+
+### Pattern 4: Canvas-Based Custom Node Rendering
+
+**What:** Use `nodeCanvasObject` callback to custom-draw nodes on canvas rather than DOM-based node rendering.
+
+**When:** More than ~50 nodes, or when per-node styling (color, size, highlight) is needed.
+
+**Why:** DOM rendering creates one element per node; canvas draws all nodes in one paint. Performance difference is dramatic above 100 nodes.
+
+---
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern 1: GraphQL Mutations for File Upload
+### Anti-Pattern 1: Client-Side Graph Assembly from Existing Queries
 
-**What:** Using GraphQL mutations with base64-encoded images or custom multipart GraphQL.
-**Why bad:** Bloats GraphQL schema, breaks standard tooling, adds encoding overhead. The codebase already solved this — workspace-transfer uses REST.
-**Instead:** REST `POST /api/ingest/upload` with `@fastify/multipart`.
+**What:** Fetching items via `useItemsByWorkspace`, categories via `useCategoriesByWorkspace`, etc., then assembling nodes and edges in a `useMemo`.
 
-### Anti-Pattern 2: Synchronous Pipeline in Request Handler
+**Why bad:**
+- 4+ separate network requests (waterfall if sequential, complexity if parallel)
+- Transfers much more data than needed (full entity objects vs. just id/name/type)
+- Edge computation duplicated in every client
+- Makes the graph dependent on the shape of CRUD queries (coupling)
+- Cache invalidation becomes complex (which queries to refetch?)
 
-**What:** Running the full segment → LLM → save pipeline inside the upload request handler.
-**Why bad:** LLM calls take 5-30 seconds. Segmentation adds more. User gets a timeout or long spinner. Fastify's under-pressure plugin would reject requests under load.
-**Instead:** Upload returns immediately with session ID. Processing runs in the background (or is triggered by a second request). Frontend polls for status.
+**Instead:** Single `graphData(workspaceId)` query that returns exactly what the graph needs.
 
-### Anti-Pattern 3: Storing Images in PostgreSQL
+### Anti-Pattern 2: Storing Graph Layout Positions
 
-**What:** Putting image binary data in blob columns.
-**Why bad:** Bloats database, kills backup/restore performance, makes horizontal scaling harder.
-**Instead:** Store images on filesystem (dev) or S3-compatible storage (prod). Database stores paths/URLs only.
+**What:** Persisting node x/y positions in the database so the graph looks the same on reload.
 
-### Anti-Pattern 4: Letting LLM Output Bypass Validation
+**Why bad:**
+- Force-directed graphs are meant to self-organize based on connections
+- Stored positions become stale when entities are added/removed
+- Adds write complexity for a read-only visualization
+- Layout converges in <2 seconds; re-running is cheap
 
-**What:** Trusting LLM JSON output and inserting directly into the database.
-**Why bad:** LLMs hallucinate field names, invent IDs that don't exist, produce malformed JSON. Existing repo functions have their own validation — but the LLM output must be validated *before* it reaches the review UI too.
-**Instead:** Zod-validate LLM output immediately. Fall back to partial results on validation failure. Show confidence scores in review UI.
+**Instead:** Let the force simulation run fresh on each mount. Use `cooldownTicks` to control when it stabilizes.
 
-### Anti-Pattern 5: One Giant Service File
+### Anti-Pattern 3: SVG/DOM-Based Node Rendering at Scale
 
-**What:** Putting segmentation, LLM calls, file storage, and pipeline orchestration in a single file.
-**Why bad:** Untestable, hard to swap implementations, hard to understand.
-**Instead:** Separate concerns: `pipeline.ts` orchestrates, `segmentation.ts` handles image analysis, `llm.ts` handles API calls, `storage/` handles file I/O. Each is independently testable.
+**What:** Rendering each node as an SVG circle or div element, creating DOM nodes for each graph node.
 
-## Suggested Build Order (Dependencies)
+**Why bad:**
+- 200 items + 50 categories + 30 locations + 40 tags = 320 DOM elements, each with event listeners
+- Hover, drag, zoom requires updating all 320 elements per frame
+- Browser reflow/repaint becomes the bottleneck
 
-The pipeline has strict dependencies that dictate implementation order:
+**Instead:** Canvas-based rendering (what react-force-graph-2d provides by default).
 
-```
-Phase 1: Foundation (no pipeline dependency)
-├── Entity images table + storage service
-├── File upload REST endpoint pattern
-└── Ingestion session DB tables
+### Anti-Pattern 4: WebSocket/Subscription for Graph Updates
 
-Phase 2: Pipeline Core (depends on Phase 1)
-├── Segmentation service (depends on storage)
-├── LLM service (independent, but needs prompt context)
-├── Pipeline orchestrator (depends on segmentation + LLM)
-└── Ingestion repo (CRUD for sessions + proposed items)
+**What:** Adding a GraphQL subscription to push graph updates in real-time.
 
-Phase 3: GraphQL + Review (depends on Phase 2)
-├── GraphQL types/resolvers for ingestion sessions
-├── Review UI components
-└── Accept/reject/edit flow → existing creation repos
+**Why bad:**
+- The app has no existing subscription infrastructure (no WebSocket, no SSE)
+- Graph data changes when items are created/updated — this is already handled by query invalidation
+- Adds significant infrastructure complexity for minimal benefit
 
-Phase 4: Polish (depends on Phase 3)
-├── Image display on existing entities
-├── Error recovery / retry
-└── Cost tracking / metrics
-```
+**Instead:** Rely on TanStack Query invalidation when mutations occur, same as all other data in the app.
 
-### Build Order Rationale
-
-1. **Entity images + storage first** — This is a foundational data model change needed by the pipeline AND useful independently. Items/categories/locations gain image capability regardless of ingestion.
-
-2. **File upload endpoint before pipeline** — Validate the upload → store → retrieve cycle before adding LLM complexity. This can be tested in isolation.
-
-3. **LLM service can develop in parallel with segmentation** — They're independent until the orchestrator ties them together. LLM service only needs a test image and category context to develop.
-
-4. **Review UI last** — It depends on the pipeline producing proposed items. Can't build the review UI without data to review.
+---
 
 ## Scalability Considerations
 
-| Concern | V1 (single user) | Future (multi-user) |
-|---------|-------------------|---------------------|
-| **Image storage** | Local filesystem (`data/images/`) | S3-compatible (MinIO or cloud) |
-| **Pipeline execution** | In-process, sequential | Job queue (BullMQ/pg-boss) |
-| **LLM calls** | Direct API call, await response | Queue with rate limiting |
-| **Segmentation** | In-process sharp/canvas | Could offload to worker |
-| **Concurrency** | One pipeline at a time per user | Multiple via job queue |
+| Concern | At 50 items | At 500 items | At 5,000 items |
+|---------|-------------|--------------|----------------|
+| **Query latency** | <10ms | ~50ms | ~200ms |
+| **Payload size** | ~10KB | ~100KB | ~1MB |
+| **Canvas rendering** | Instant | Smooth 60fps | May drop to 30fps during simulation |
+| **Force simulation convergence** | <1 second | 2-3 seconds | 5-10 seconds |
+| **Node label readability** | All visible | Zoom required | Impossible without search/filter |
 
-For V1, in-process execution is fine. The pipeline is user-initiated, single-image, and the user waits for results. A job queue adds complexity without benefit at this scale. But the service abstraction means swapping to a queue later is straightforward.
+**Mitigation for 5,000+ items (future, not MVP):**
+- Add `limit` parameter to `graphData` query
+- Server-side clustering (aggregate low-connection nodes)
+- WebGL renderer (react-force-graph-2d supports `enableWebGL` prop for node painting)
+- Virtual labeling (only render labels for visible viewport)
 
-## File Storage Architecture
+For the target use case (personal inventory), 50–500 items is the expected range. The architecture handles this trivially.
+
+---
+
+## Build Order (Dependency-Driven)
+
+Each step depends on the previous:
 
 ```
-data/
-  images/
-    {workspaceId}/
-      originals/
-        {sessionId}.{ext}          — uploaded original
-      segments/
-        {sessionId}/
-          segment-{index}.{ext}    — cropped segments
-      entities/
-        {entityType}/
-          {entityId}/
-            {imageId}.{ext}        — associated entity image
-            {imageId}-thumb.{ext}  — thumbnail
+Phase 1: Backend Data Layer
+  ├── Step 1: repo/graph.ts (findGraphData function)
+  │     Depends on: existing db/schema.ts (no changes needed)
+  │     Can test: unit test with test database
+  │
+  ├── Step 2: graphql/schema.ts (add GraphData types + query)
+  │     Depends on: nothing (schema is declarative)
+  │
+  └── Step 3: graphql/resolvers.ts (add graphData resolver)
+        Depends on: Steps 1 + 2
+        Can test: integration test via GraphQL query
+
+Phase 2: Frontend Data Layer
+  ├── Step 4: data/types/graph.ts + data/fragments/graph.ts + data/transformers/graph.ts
+  │     Depends on: schema from Step 2 (for query shape)
+  │
+  ├── Step 5: lib/query-keys.ts (add graphKeys)
+  │     Depends on: nothing
+  │
+  └── Step 6: hooks/graph/use-graph-data.ts
+        Depends on: Steps 4 + 5
+        Can test: mock API response
+
+Phase 3: Frontend Rendering
+  ├── Step 7: npm install react-force-graph-2d
+  │     Depends on: nothing
+  │
+  ├── Step 8: components/graph/GraphCanvas.tsx
+  │     Depends on: Step 7 (library), Step 4 (types)
+  │     Can test: render with mock data
+  │
+  ├── Step 9: components/graph/GraphToolbar.tsx
+  │     Depends on: existing shadcn components
+  │
+  └── Step 10: components/graph/GraphPage.tsx
+        Depends on: Steps 6, 8, 9
+        Can test: full integration
+
+Phase 4: Integration
+  ├── Step 11: routes/_app/_layout/graph.tsx
+  │     Depends on: Step 10
+  │
+  ├── Step 12: constants/sidebar.ts (add graph nav item)
+  │     Depends on: nothing
+  │
+  ├── Step 13: vite.config.ts (add force-graph chunk)
+  │     Depends on: Step 7
+  │
+  └── Step 14: Invalidation wiring in existing mutation hooks
+        Depends on: Step 5 (graphKeys)
 ```
 
-**Storage interface** (allows local → S3 swap):
-```typescript
-interface StorageService {
-  store(key: string, buffer: Buffer, mimeType: string): Promise<string>;  // returns path/URL
-  retrieve(key: string): Promise<Buffer>;
-  delete(key: string): Promise<void>;
-  getUrl(key: string): string;
-}
-```
+**Why this order:**
+- Backend first because the frontend hook needs a real API to develop against
+- Data layer before components because components need typed data
+- Library install before component development (obvious)
+- Route and sidebar last because they just wire things together
+- Invalidation is independent and can happen anytime after graphKeys exists
 
-**Serving images:** Add a new nginx location block for `/images/` that serves from the storage directory (dev), or proxy to S3 (prod). This avoids routing image serving through Node.js.
-
-## LLM Integration Architecture
-
-```typescript
-interface LLMService {
-  extractItems(params: {
-    image: Buffer;
-    mimeType: string;
-    context: ExtractionContext;
-  }): Promise<ExtractionResult>;
-}
-
-interface ExtractionContext {
-  categories: Array<{
-    id: string;
-    name: string;
-    description: string | null;
-    metadataFields: Array<{
-      key: string;
-      type: string;
-      options?: string[];  // for select fields
-    }>;
-  }>;
-  locations: Array<{
-    id: string;
-    name: string;
-    description: string | null;
-  }>;
-}
-```
-
-The LLM service is a **stateless function**: image + context in, structured JSON out. No conversation state, no tool calling, no multi-turn. This simplifies everything:
-- Easy to test with fixtures
-- Easy to swap providers
-- Easy to retry on failure
-- Cost is predictable (one call per segment)
-
-## Integration with Existing Nginx Gateway
-
-The nginx config already routes `/api/*` to the backend. The new upload endpoint at `/api/ingest/upload` automatically gets routed correctly. The existing `client_max_body_size 100M` supports image uploads.
-
-For image serving, add:
-```nginx
-location /images/ {
-    alias /path/to/data/images/;
-    expires 30d;
-    add_header Cache-Control "public, immutable";
-}
-```
+---
 
 ## Sources
 
-- **Codebase analysis:** `itemize-graphql/src/` — all patterns derived from actual code (HIGH confidence)
-- **Workspace transfer precedent:** `src/routes/workspace-transfer.ts` and `src/services/workspace-transfer/` — confirmed REST + multipart + service pattern (HIGH confidence)
-- **Existing schema:** `src/db/schema.ts` — confirmed `asset`/`assetType` fields exist but are string-based (emoji/icons), not file storage (HIGH confidence)
-- **Existing packages:** `@fastify/multipart` already installed, `zod` v4 for validation (HIGH confidence)
-- **Nginx config:** `gateway/nginx.dev.conf` — confirmed `/api/*` routing and 100MB body limit (HIGH confidence)
+- Codebase analysis: `itemize-graphql/src/graphql/schema.ts`, `resolvers.ts`, `repo/items.ts`, `loaders/index.ts` (direct inspection)
+- Codebase analysis: `itemize-web/src/hooks/items/use-items-by-workspace.ts`, `data/fragments/item.ts`, `lib/query-keys.ts` (direct inspection)
+- Codebase analysis: `itemize-web/src/routes/_app/_layout/route.tsx`, `constants/sidebar.ts` (direct inspection)
+- `react-force-graph-2d` v1.29.1 — npm registry (verified: MIT, React peer dep, active maintenance through Feb 2026)
+- `force-graph` underlying library — npm registry (verified: d3-force-3d based, canvas rendering)
+- `sigma` v3.0.2 / `graphology` v0.26.0 — npm registry (verified: WebGL, larger ecosystem)
+- `@xyflow/react` v12.10.2 — npm registry (verified: node-based editor, not force-directed)
+- Vite config: `itemize-web/vite.config.ts` (verified: autoCodeSplitting enabled, manual chunks pattern)
+- Existing d3 dependencies via recharts: `d3-array`, `d3-scale`, `d3-shape`, etc. (verified in pnpm store)
+
+---
+
+*Architecture research: 2025-07-14 — v1.1 Graph Visualizer milestone*

@@ -1,204 +1,143 @@
-# Technology Stack — Image Ingestion Pipeline
+# Technology Stack — Graph Visualizer
 
-**Project:** Itemize — Image Ingestion Milestone
-**Researched:** 2025-07-15 (revised 2025-07-13)
-**Scope:** NEW dependencies only. Existing stack (Fastify, Mercurius, Drizzle, React, TanStack, etc.) is not re-evaluated.
+**Project:** Itemize v1.1 — Graph Visualizer
+**Researched:** 2026-07-14
+**Scope:** NEW dependencies for force-directed graph visualization. Existing stack (Fastify, Mercurius, Drizzle, React 19, TanStack, shadcn/ui, Tailwind) is not re-evaluated.
 
 ---
 
 ## Recommended Stack
 
-### LLM Integration — Vercel AI SDK
+### Core Graph Library
 
 | Technology | Version | Purpose | Why | Confidence |
 |------------|---------|---------|-----|------------|
-| `ai` | ^6.0.145 | Core SDK — `generateText` + `Output.object()` for structured vision extraction | Provider-agnostic, native Zod schema → JSON structured output, image input via `ImagePart`. Zod 4 compatible (`^4.1.8` peer dep matches project's `^4.1.12`). **IMPORTANT:** `generateObject` is deprecated in v6 — use `generateText` with `Output.object({ schema })` instead (verified from source). | HIGH |
-| `@ai-sdk/google` | ^3.0.57 | Primary LLM provider — Gemini models | Gemini 2.5 Flash is the recommended primary model (see Model Selection below). Google provider has first-class bounding box support for object detection in images. | HIGH |
-| `@ai-sdk/openai` | ^3.0.50 | Fallback LLM provider — GPT-4o models | Provider-agnostic design means zero-cost fallback. If Gemini is down or underperforms on certain image types, swap with one line. Worth installing upfront. | MEDIUM |
+| `react-force-graph-2d` | ^1.29.1 | Force-directed graph React component | Best fit for every v1.1 requirement — Canvas rendering, d3-force physics, declarative React props for node sizing/coloring/visibility/click/zoom. 251K downloads/week, actively maintained (last release Feb 2026), peer dep `react: "*"` works with React 19. Single dependency, minutes to integrate. | HIGH |
 
-**⚠️ Critical API change in AI SDK v6 — `generateObject` is deprecated:**
+### Supporting Libraries (already installed — no new deps)
+
+| Library | Purpose in Graph Feature | Notes |
+|---------|-------------------------|-------|
+| TanStack Query | Fetch graph nodes/edges via GraphQL | Use `useQuery` to fetch, transform response to `{ nodes, links }` shape. |
+| TanStack Router | Navigate on double-click | `router.navigate()` from `onNodeClick` handler. |
+| Tailwind CSS | Graph page layout, sidebar, controls | Style graph container, toggle buttons, legend. |
+| shadcn/ui | Toggle controls, tooltips, badges, legend | `Toggle`, `Badge`, `ToggleGroup` for node type visibility controls. |
+
+### No Other New Libraries Needed
+
+The graph page requires **one new frontend dependency**: `react-force-graph-2d`. Zero new backend dependencies. Everything else (layout, state, styling, data fetching, routing) is handled by the existing stack.
+
+---
+
+## Rendering Technology Decision: Canvas
+
+**Chosen: HTML5 Canvas** (via react-force-graph-2d's underlying `force-graph` library)
+
+| Approach | Practical Node Limit | Bundle Impact | Verdict |
+|----------|---------------------|---------------|---------|
+| **SVG** | ~500 nodes before jank | Lightest | ❌ Each node = DOM element. Reflow and repaint kill performance at the target node count. |
+| **Canvas** ✅ | 1,000–10,000 smooth at 60fps | ~105KB gzipped total | ✅ Single bitmap, no DOM overhead. Sweet spot for personal inventory scale (100–3,000 nodes). |
+| **WebGL** (sigma.js) | 50,000+ nodes | ~300KB+ (sigma + graphology + layout packages) | ❌ Overkill. Adds shader complexity, separate graph data model (graphology), multi-package setup for no practical benefit under 10K nodes. |
+| **WebGL** (reagraph/Three.js) | 50,000+ nodes | ~600KB+ (three.js + @react-three/fiber + drei) | ❌ Absurd. Pulls in full 3D engine for a 2D graph. 20MB+ unpacked dependency tree. |
+
+**Rationale:** A personal inventory app realistically has 100–3,000 nodes (items + categories + locations + tags). Canvas handles this at 60fps with zero optimization. WebGL's complexity tax (shader programs, separate graph data models, multi-package setups) buys nothing at this scale. SVG falls apart above a few hundred nodes.
+
+---
+
+## Why react-force-graph-2d
+
+### Direct Feature Mapping to v1.1 Requirements
+
+Every requirement maps to a built-in prop — no custom code for fundamentals:
+
+| v1.1 Requirement | Prop/API | How |
+|-------------------|----------|-----|
+| Force-directed layout | Built-in d3-force | Default behavior, zero config. |
+| Organic clustering (Obsidian-style) | `d3Force()` method | Tune `charge`, `link`, `center` strengths. |
+| Pan & zoom | Built-in | Enabled by default. `enableZoomInteraction`, `enablePanInteraction` props. |
+| Click to highlight | `onNodeClick` + `nodeColor` / `linkColor` | Track selected node in state, re-color neighbors. |
+| Double-click to navigate | `onNodeClick` + timestamp diff | Detect double-click via timestamp, call `router.navigate()`. |
+| Node size by connection count | `nodeVal` accessor | `nodeVal={node => node.connections}` |
+| Color by entity type | `nodeColor` accessor | `nodeColor={node => typeColors[node.type]}` |
+| Toggle category/location visibility | `nodeVisibility` accessor | `nodeVisibility={node => visibleTypes.has(node.type)}` |
+| Items always visible | `nodeVisibility` logic | Items always return `true` in visibility accessor. |
+| Edge styling by relationship type | `linkColor` + `linkWidth` accessors | Color/thickness by `link.type`. |
+
+### Custom Node Rendering (Obsidian-like Aesthetics)
+
+`nodeCanvasObject` gives full Canvas 2D context control for custom rendering:
+
 ```typescript
-// ❌ OLD (deprecated in v6 — still works but will be removed):
-import { generateObject } from 'ai';
-const { object } = await generateObject({
-  model: google('gemini-2.5-flash'),
-  schema: z.object({ ... }),
-  messages: [...]
-});
+nodeCanvasObject={(node, ctx, globalScale) => {
+  const fontSize = 12 / globalScale;
+  const radius = Math.sqrt(node.val || 1) * 4;
 
-// ✅ NEW (v6 pattern — use this):
-import { generateText, Output } from 'ai';
-const { output } = await generateText({
-  model: google('gemini-2.5-flash'),
-  output: Output.object({
-    schema: z.object({
-      items: z.array(z.object({
-        name: z.string(),
-        category: z.string(),
-        boundingBox: z.object({
-          yMin: z.number(), xMin: z.number(),
-          yMax: z.number(), xMax: z.number(),
-        }),
-        description: z.string(),
-        metadata: z.record(z.string()),
-      })),
-    }),
-  }),
-  messages: [{
-    role: 'user',
-    content: [
-      { type: 'image', image: imageBuffer },  // Buffer or base64
-      { type: 'text', text: promptWithCategorySchemas },
-    ],
-  }],
-});
-```
-Source: Verified from `generate-object.ts` in AI SDK v6 source — JSDoc annotation reads `@deprecated Use generateText with an output setting instead.`
+  // Glow effect for highlighted nodes
+  if (node.highlighted) {
+    ctx.shadowColor = typeColors[node.type];
+    ctx.shadowBlur = 8;
+  }
 
-**Why AI SDK over raw OpenAI/Google SDKs:**
-- `generateText` + `Output.object({ schema: z.object({...}) })` returns typed, validated data — no manual JSON parsing, no schema enforcement gymnastics
-- Automatic retries with schema validation failures
-- Provider swap is a single line change (`google('gemini-2.5-flash')` → `openai('gpt-4o')`)
-- Zod 4 compatible — reuse existing validation schemas from the app
-- The project already uses Zod 4 pervasively; AI SDK's structured output leverages the same schemas
+  // Draw node circle
+  ctx.beginPath();
+  ctx.arc(node.x, node.y, radius, 0, 2 * Math.PI);
+  ctx.fillStyle = typeColors[node.type];
+  ctx.fill();
+  ctx.shadowBlur = 0;
 
-**Why NOT raw `openai` or `@google/generative-ai` SDKs:**
-- Locks you into one provider. Vision model quality varies by image type — flexibility matters.
-- Manual JSON schema construction instead of Zod → duplicated type definitions
-- No automatic validation/retry on malformed output
-
-### Vision Model Selection
-
-| Model | Role | Why | Cost (per 1M input tokens) | Confidence |
-|-------|------|-----|---------------------------|------------|
-| **Gemini 2.5 Flash** | Primary — extraction + bounding boxes | Best cost/quality ratio for vision tasks. Native bounding box output (returns normalized coordinates). Structured output mode. Large context window handles high-res images + schema context easily. ~$0.15/1M input tokens makes it viable for a personal app. | ~$0.15 | HIGH |
-| **GPT-4o** | Fallback — extraction only | Excellent vision understanding. Strong structured output. More expensive (~$2.50/1M). Use when Gemini quality is insufficient for specific image types. | ~$2.50 | HIGH |
-
-**Why Gemini 2.5 Flash as primary over GPT-4o:**
-- **10-15x cheaper** per request — critical for a personal app where users may photograph dozens of items
-- **Native bounding box detection** — Gemini can return `[y_min, x_min, y_max, x_max]` normalized coordinates for objects in an image without separate prompting tricks. This is how we extract crop regions for individual items.
-- **Structured output quality** — comparable to GPT-4o for this use case (extracting names, categories, descriptions from photos of physical objects)
-
-**Why NOT Claude for this pipeline:**
-- Claude (Sonnet 4/Opus 4) has excellent vision but **no native bounding box output** — it cannot reliably return spatial coordinates for objects. This is a hard blocker for the "segment items from a group photo" requirement.
-- If bounding boxes weren't needed (single-item photos only), Claude would be a strong contender.
-
-**Why NOT a dedicated segmentation model (SAM, YOLO):**
-- Running SAM 2 or YOLO requires either a Python sidecar, ONNX runtime, or a third-party API (Replicate, Roboflow)
-- Adds significant infrastructure complexity (GPU requirements, model serving, a second service)
-- Modern vision LLMs with bounding box support achieve "good enough" object detection for photographed household items
-- A two-step approach (YOLO detect → LLM extract per crop) is 2x the API calls and 2x the latency
-- **One LLM call does both:** identify items with bounding boxes AND extract structured data per item
-
-**Segmentation strategy (LLM-native):**
-1. Send full image to Gemini 2.5 Flash
-2. Prompt requests: identify all distinct items, return bounding boxes + structured data per item
-3. Backend uses sharp to crop the original image at returned coordinates
-4. Cropped images stored as item thumbnails
-
-This is simpler, cheaper, and has fewer failure modes than a dedicated segmentation model.
-
-### Image Processing
-
-| Technology | Version | Purpose | Why | Confidence |
-|------------|---------|---------|-----|------------|
-| `sharp` | 0.34.5 | Resize, crop, format conversion, thumbnail generation | Undisputed standard for Node.js image processing. Uses libvips (C library) — 4-5x faster than ImageMagick. Supports JPEG/PNG/WebP/AVIF. Handles EXIF rotation automatically. Streaming-capable for large images. | HIGH |
-
-**What sharp handles in this pipeline:**
-- **Pre-LLM:** Resize oversized uploads to reasonable dimensions (e.g., 2048px max) before sending to LLM (saves API cost and latency)
-- **Post-LLM:** Crop original image at bounding box coordinates to extract individual item images
-- **Storage prep:** Generate WebP thumbnails at multiple sizes (e.g., 200px, 600px) from crops
-- **Metadata:** Extract EXIF data (orientation, camera info) — sharp handles EXIF rotation during processing
-
-**Why NOT other image libraries:**
-- `jimp`: Pure JS, 5-10x slower than sharp, no AVIF/WebP encoding
-- `gm`/`imagemagick`: Requires system-level ImageMagick install, slower, more memory-hungry
-- `canvas` (`@napi-rs/canvas`): For drawing/compositing, not optimized for format conversion and resizing
-- `Pillow`/Python: Would require a Python sidecar — unnecessary complexity
-
-### Image Storage
-
-**Recommendation: Local filesystem for v1 with a storage abstraction layer.**
-
-| Technology | Version | Purpose | Why | Confidence |
-|------------|---------|---------|-----|------------|
-| Local filesystem | N/A (Node.js built-in `fs/promises`) | Primary image persistence for v1 | Simplest solution for a personal/single-server app. Docker volume mount ensures persistence. Served through existing nginx gateway with caching headers. Zero additional infrastructure. | HIGH |
-| Storage abstraction interface | N/A (build it) | Future-proof for S3 migration | Clean `store(key, buffer)` / `getUrl(key)` / `delete(key)` interface. V1: filesystem implementation. Future: swap to `@aws-sdk/client-s3` + MinIO/R2 with zero pipeline code changes. | HIGH |
-
-**V1 storage layout (filesystem):**
-```
-data/images/
-  {workspaceId}/
-    originals/
-      {imageId}.webp          ← Original upload (preserved)
-    crops/
-      {imageId}/{itemIndex}.webp  ← Per-item crops from segmentation
-    thumbnails/
-      {imageId}/{itemIndex}_200.webp  ← Small thumbnails
-      {imageId}/{itemIndex}_600.webp  ← Medium thumbnails
+  // Draw label (only when zoomed in enough to read)
+  if (globalScale > 0.8) {
+    ctx.font = `${fontSize}px Sans-Serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillText(node.name, node.x, node.y + radius + fontSize);
+  }
+}}
 ```
 
-**V1 serving through nginx (already in stack as gateway):**
-```nginx
-location /images/ {
-    alias /app/data/images/;
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header X-Content-Type-Options "nosniff";
-}
+### Force Tuning for Obsidian-like Feel
+
+Access d3-force simulation directly via ref:
+
+```typescript
+const graphRef = useRef();
+
+useEffect(() => {
+  const fg = graphRef.current;
+  // Stronger charge repulsion = more spacing between clusters
+  fg.d3Force('charge').strength(-120).distanceMax(300);
+  // Shorter link distance for parent-child = tighter grouping
+  fg.d3Force('link').distance(link =>
+    link.type === 'parent-child' ? 40 : 80
+  );
+  // Gentle centering force
+  fg.d3Force('center').strength(0.05);
+}, []);
 ```
 
-**Docker volume (add to docker-compose):**
-```yaml
-services:
-  graphql:
-    volumes:
-      - image-data:/app/data/images
-  gateway:
-    volumes:
-      - image-data:/app/data/images:ro  # nginx serves images read-only
+### Highlight Pattern (click to highlight neighbors)
 
-volumes:
-  image-data:
+The library's highlight example shows the standard pattern:
+
+```typescript
+const [highlightNodes, setHighlightNodes] = useState(new Set());
+const [highlightLinks, setHighlightLinks] = useState(new Set());
+
+const handleNodeClick = (node) => {
+  const neighbors = new Set();
+  const links = new Set();
+  graphData.links.forEach(link => {
+    if (link.source.id === node.id || link.target.id === node.id) {
+      neighbors.add(link.source.id);
+      neighbors.add(link.target.id);
+      links.add(link);
+    }
+  });
+  neighbors.add(node.id);
+  setHighlightNodes(neighbors);
+  setHighlightLinks(links);
+};
 ```
-
-**Why filesystem over S3/MinIO for v1:**
-- Personal app on a single Docker Compose server — S3 adds an entire service container (MinIO), S3 client dependencies (~1.5MB), presigned URL logic, and bucket lifecycle management for zero practical benefit.
-- Docker volumes are persistent and backed up the same way as the postgres data volume.
-- nginx (already the gateway) serves static files with proper caching — no need for presigned URLs.
-- The storage abstraction layer means migrating to S3 is a ONE FILE change when/if needed.
-
-**When to upgrade to S3-compatible storage (future milestone):**
-- Multi-server deployment (images must be shared across nodes)
-- CDN integration needed (R2/S3 + CloudFront/Cloudflare)
-- Storage exceeds local disk capacity
-- Presigned uploads directly from browser to storage
-
-**S3 upgrade path (documented for future):**
-```bash
-pnpm add @aws-sdk/client-s3@^3.1023.0 @aws-sdk/s3-request-presigner@^3.1023.0
-# Add MinIO container to docker-compose for dev
-# Implement S3ImageStorage class conforming to the storage interface
-# Swap implementation in DI container — zero changes to pipeline code
-```
-
-### File Upload (already partially in stack)
-
-| Technology | Version | Purpose | Why | Confidence |
-|------------|---------|---------|-----|------------|
-| `@fastify/multipart` | 9.4.0 (update from 9.3.0) | Multipart form upload handling | **Already installed** (`^9.3.0`). Handles file uploads with streaming support. Used today for workspace import/export. No new dependency needed — just new route handlers. | HIGH |
-
-**Frontend upload:** No additional library needed. The browser `fetch` API with `FormData` plus a `<input type="file" accept="image/*" capture="environment">` handles camera capture and file selection. React-dropzone (15.0.0) is optional for drag-and-drop UX polish but not required for v1.
-
-### Supporting Libraries
-
-| Library | Version | Purpose | When to Use | Confidence |
-|---------|---------|---------|-------------|------------|
-| `node:crypto` | Built-in | Content-addressable filenames for stored images | `createHash('sha256')` on image buffer for deduplication-safe filenames. Prevents overwrite conflicts. No new dependency. | HIGH |
-| `exifr` | 7.1.3 | EXIF metadata extraction (optional) | Only if EXIF data (GPS location, camera model) is needed for extraction context. Sharp handles EXIF rotation internally. Skip for v1 unless location inference from EXIF GPS is desired. | LOW |
-
-**Why NOT nanoid for storage keys:**
-The project uses `uuid` throughout (v13.0.0 already installed). Introducing a second ID scheme for image storage keys creates inconsistency. Use UUIDs or content-based hashes (`node:crypto`) instead.
 
 ---
 
@@ -206,127 +145,152 @@ The project uses `uuid` throughout (v13.0.0 already installed). Introducing a se
 
 | Category | Recommended | Alternative | Why Not |
 |----------|-------------|-------------|---------|
-| LLM SDK | AI SDK (`ai`) | Raw `openai` / `@google/generative-ai` | Provider lock-in, manual schema enforcement, no auto-retry on validation failure |
-| LLM SDK | AI SDK (`ai`) | LangChain.js | Massive dependency tree, over-abstracted for this use case (single structured extraction call), LangChain's JS ecosystem lags its Python one |
-| Primary model | Gemini 2.5 Flash | GPT-4o | 10-15x more expensive per call, no native bounding box support |
-| Primary model | Gemini 2.5 Flash | Claude Sonnet 4 | No bounding box output capability — cannot extract crop regions |
-| Segmentation | LLM bounding boxes | SAM 2 (Segment Anything) | Requires Python sidecar or ONNX runtime, GPU for reasonable speed, massive model files (~2.5GB), overkill for household item detection |
-| Segmentation | LLM bounding boxes | YOLO v8/v11 | Same infrastructure burden as SAM. Better for real-time detection but still needs a separate service. The LLM already "sees" the image. |
-| Segmentation | LLM bounding boxes | Replicate API (hosted SAM) | Adds third-party dependency, per-call costs on top of LLM costs, another failure point, latency from cold starts |
-| Segmentation | LLM bounding boxes | `@huggingface/transformers` (local ONNX) | Promising (v4.0.1 supports Node.js), but SAM/YOLO models via ONNX on CPU are slow (5-15s). Not worth the complexity when the LLM call handles it. |
-| Image processing | `sharp` | `jimp` | Pure JS, 5-10x slower, no WebP/AVIF encoding |
-| Image processing | `sharp` | `@napi-rs/image` | Newer, smaller community, less battle-tested than sharp |
-| Storage (v1) | Local filesystem + nginx | S3/MinIO | Over-engineered for personal app. Extra container, ~1.5MB of AWS SDK deps, presigned URL complexity. Filesystem + Docker volume + nginx is simpler and works identically. |
-| Storage (v1) | Local filesystem + nginx | PostgreSQL BYTEA / large objects | Bad for images >100KB, bloats DB, complicates backup/restore, can't serve directly |
-| Storage client | Defer to future | `@aws-sdk/client-s3` (3.1023.0) | Not needed for v1 filesystem approach. Install when S3 migration is justified. |
-| Job queue | Synchronous pipeline | BullMQ + Redis | Single-image pipeline completes in 5-15s (LLM call dominates). Adding Redis + queue infrastructure is unjustified for v1. Revisit for batch ingestion. |
-| Frontend upload | Native `<input>` + `fetch` | `react-dropzone` | Nice-to-have for drag-drop UX, but not needed for camera capture flow. Can add later. |
+| Graph rendering | `react-force-graph-2d` | `@react-sigma/core` + `sigma` + `graphology` + `@react-sigma/layout-forceatlas2` + `graphology-layout-forceatlas2` | 5 packages vs 1. WebGL overkill for <10K nodes. ForceAtlas2 layout runs in web worker — more complex to configure. Custom node rendering requires WebGL shaders vs Canvas 2D API. Great library, wrong scale. |
+| Graph rendering | `react-force-graph-2d` | `reagraph` | Pulls in Three.js + @react-three/fiber + drei — 20MB+ unpacked for a 2D graph. Dependency tree is enormous. Bundle impact catastrophic for a feature that doesn't need 3D. |
+| Graph rendering | `react-force-graph-2d` | `cytoscape` + `react-cytoscapejs` | React wrapper last updated Sep 2022 — effectively abandoned. Cytoscape itself is 5.7MB unpacked, designed for bioinformatics graph analysis, not interactive visual exploration. |
+| Graph rendering | `react-force-graph-2d` | Raw `d3-force` + Canvas | Maximum control but requires building ALL interaction handling (pan, zoom, drag, hit detection, click callbacks) from scratch. Weeks of work for what react-force-graph-2d provides out of the box. |
+| State management | React `useState` | Zustand/Jotai | Graph data from TanStack Query. UI state (selected node, visible types, hover) is local. No new state library needed. |
+| Data model | Plain `{ nodes, links }` | `graphology` | Data lives in PostgreSQL/GraphQL. Transform to flat arrays at query time. No need for a client-side graph data structure library. |
+
+### Detailed Comparison: react-force-graph-2d vs @react-sigma/core
+
+The only two serious contenders:
+
+| Criterion | react-force-graph-2d | @react-sigma/core |
+|-----------|---------------------|-------------------|
+| **Rendering** | Canvas 2D | WebGL |
+| **Physics engine** | d3-force (built-in, runs automatically) | ForceAtlas2 (separate package, web worker setup) |
+| **React integration** | Single `<ForceGraph2D>` component, declarative props | Provider pattern + hooks + multiple packages |
+| **Packages to install** | 1 | 5+ (`@react-sigma/core`, `sigma`, `graphology`, `@react-sigma/layout-forceatlas2`, `graphology-layout-forceatlas2`) |
+| **Custom node rendering** | `nodeCanvasObject` — Canvas 2D API (familiar) | WebGL shader programs (steep learning curve) |
+| **React 19 compat** | ✅ `react: "*"` | ✅ `react: "^18.0.0 \|\| ^19.0.0"` |
+| **npm downloads/week** | 251K | 48K (react-sigma) / 88K (sigma) |
+| **Performance ceiling** | ~10K nodes at 60fps | ~100K+ nodes at 60fps |
+| **Time to first graph** | Minutes | Hours |
+| **Best for** | Interactive exploration, moderate data, ship fast | Massive network analysis, 100K+ nodes |
+
+**Verdict:** Sigma wins when you need 100K nodes or have network-science requirements. react-force-graph-2d wins for a personal inventory app with 100–3,000 nodes that needs to look good and ship in days.
 
 ---
 
-## Environment Variables (New)
+## What NOT to Add
 
-```bash
-# LLM Provider (add to env.ts Zod schema)
-GOOGLE_GENERATIVE_AI_API_KEY=       # Gemini API key (required for primary)
-OPENAI_API_KEY=                      # GPT-4o fallback (optional)
+| Anti-Dependency | Why Tempting | Why Wrong |
+|-----------------|-------------|-----------|
+| **Three.js / WebGL engine** | "Future-proof for 3D" | You'll never need 3D for inventory visualization. Canvas 2D handles the node count. Three.js = 600KB+ gzipped for nothing. |
+| **graphology** | "Proper graph data structure" | Data is in PostgreSQL, fetched via GraphQL. Transform to `{ nodes: [], links: [] }` at query time. A client-side graph library as intermediary adds complexity without benefit. |
+| **Zustand/Jotai** | "Graph state is complex" | Graph data = TanStack Query cache. UI toggle state = React `useState`. No shared global state needed. |
+| **d3 (full library)** | "More control" | react-force-graph-2d exposes d3-force via `d3Force()` ref method. Full d3 import would add ~250KB for unused modules. |
+| **Web Worker for layout** | "Offload computation" | d3-force computes layout in main thread fine for <10K nodes. Workers add message-passing complexity. Only ForceAtlas2 (sigma) needs workers. |
+| **react-force-graph-3d** | "3D would be cool" | Pulls in Three.js. 2D is better for information density, navigation, and performance. 3D adds visual complexity without utility for inventory exploration. |
 
-# Image Pipeline
-IMAGE_STORAGE_PATH=./data/images     # Base path for image storage (Docker volume)
-IMAGE_MAX_DIMENSION=2048             # Max px before LLM submission (saves API cost)
-IMAGE_THUMBNAIL_SIZES=200,600       # Thumbnail widths to generate
-IMAGE_MAX_SIZE_MB=10                 # Max upload file size
-LLM_MODEL_PRIMARY=gemini-2.5-flash  # Override primary model
-LLM_MODEL_FALLBACK=gpt-4o           # Override fallback model
-LLM_MAX_RETRIES=2                   # Retry count for LLM calls
-```
+---
 
 ## Installation
 
 ```bash
-# Navigate to backend workspace
-cd itemize-graphql
-
-# Core LLM integration
-pnpm add ai@^6.0.145 @ai-sdk/google@^3.0.57 @ai-sdk/openai@^3.0.50
-
-# Image processing
-pnpm add sharp@^0.34.5
-
-# Update existing dependency
-pnpm update @fastify/multipart
-
-# Dev dependencies (sharp 0.34+ ships its own types — @types/sharp not needed)
-```
-
-```yaml
-# Add to docker-compose volumes for image persistence:
-services:
-  graphql:
-    volumes:
-      - image-data:/app/data/images
-
-  gateway:  # nginx
-    volumes:
-      - image-data:/app/data/images:ro
-
-volumes:
-  image-data:
-```
-
-## Frontend Dependencies (itemize-web)
-
-```bash
 cd itemize-web
 
-# Likely NO new dependencies needed for v1:
-# - <input type="file" accept="image/*" capture="environment"> for camera
-# - fetch + FormData for upload
-# - Existing TanStack Query for mutation/polling
-# - Existing Radix UI for the review dialog/form
+# One new dependency
+pnpm add react-force-graph-2d
+```
 
-# Optional: Drag-and-drop upload UX (defer to v1.1)
-# pnpm add react-dropzone@^15.0.0
+No dev dependencies. No build config changes. No Vite plugins. No backend changes.
+
+---
+
+## Bundle Impact Estimate
+
+| Package | Gzipped Size (estimated) | Notes |
+|---------|------------------------|-------|
+| `react-force-graph-2d` | ~8KB | Thin React wrapper (react-kapsule bridge) |
+| `force-graph` (transitive) | ~45KB | Core Canvas rendering + interaction engine |
+| `d3-force-3d` (transitive) | ~12KB | Physics simulation (d3-force superset) |
+| `d3-*` utilities (transitive) | ~25KB | d3-zoom, d3-drag, d3-selection, d3-scale |
+| Other transitive deps | ~15KB | kapsule, tween.js, canvas-color-tracker, lodash-es (partial) |
+| **Total added to bundle** | **~105KB gzipped** | Acceptable for a full-page feature |
+
+For context: `recharts` (already in the project) adds ~150KB gzipped. The graph visualizer is lighter.
+
+---
+
+## Performance Characteristics
+
+| Node Count | Expected FPS | Layout Settle Time | Notes |
+|------------|-------------|-------------------|-------|
+| 100 | 60fps | <1s | Trivial. |
+| 500 | 60fps | ~1-2s | Smooth. |
+| 1,000 | 60fps | ~3-5s | Good. Consider `warmupTicks` for instant display. |
+| 3,000 | 50-60fps | ~5-8s | Fine. Use `warmupTicks={100}` to pre-compute layout. |
+| 5,000 | 30-50fps | ~10s | Acceptable. Hide labels at low zoom. Use `autoPauseRedraw`. |
+| 10,000 | 15-30fps | ~15-20s | Pushing it. Simplify node rendering, limit cooldown ticks. |
+
+**Realistic scale for Itemize:** Even a heavy collector with 2,000 items + categories + locations + tags = ~3,000 nodes. Well within smooth performance range. No optimization needed for MVP.
+
+### Performance Optimizations (apply later if needed)
+
+```typescript
+// Pre-compute layout before first render (avoids "settling" animation)
+warmupTicks={50}
+
+// Stop physics after layout converges (saves CPU when idle)
+cooldownTicks={200}
+
+// Auto-pause redraw when simulation stops (default — keep it)
+autoPauseRedraw={true}
+
+// Level-of-detail rendering: simplify nodes at far zoom
+nodeCanvasObject={(node, ctx, globalScale) => {
+  if (globalScale < 0.4) {
+    // Far zoom: just dots, no labels
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, 2, 0, 2 * Math.PI);
+    ctx.fillStyle = node.color;
+    ctx.fill();
+    return;
+  }
+  // Normal rendering with labels...
+}}
 ```
 
 ---
 
-## Dependency Summary
+## Data Shape
 
-### New Backend Dependencies (4 packages)
+react-force-graph-2d expects this simple format — transform from GraphQL response:
 
-| Package | Size Impact | Required For |
-|---------|------------|--------------|
-| `ai` | ~180KB | LLM structured output via `generateText` + `Output.object()` |
-| `@ai-sdk/google` | ~45KB | Gemini 2.5 Flash provider |
-| `@ai-sdk/openai` | ~50KB | GPT-4o fallback provider |
-| `sharp` | ~25MB (native binary) | Image crop/resize/thumbnail/metadata |
+```typescript
+interface GraphNode {
+  id: string;
+  name: string;
+  type: 'item' | 'category' | 'location' | 'tag';
+  val: number;      // connection count → drives node size
+  color: string;    // set by entity type
+  // d3-force adds x, y, vx, vy at runtime (mutable)
+}
 
-### New Infrastructure
-| Service | Purpose |
-|---------|---------|
-| Docker volume (`image-data`) | Persistent image storage, shared between graphql and gateway |
+interface GraphLink {
+  source: string;   // node id
+  target: string;   // node id
+  type: 'item-category' | 'item-location' | 'parent-child' | 'item-tag';
+}
 
-### New Frontend Dependencies
-None required for v1.
+interface GraphData {
+  nodes: GraphNode[];
+  links: GraphLink[];
+}
+```
 
-### Future Dependencies (deferred — install when needed)
-| Package | Version | Trigger |
-|---------|---------|---------|
-| `@aws-sdk/client-s3` | ^3.1023.0 | Multi-server deployment or CDN integration |
-| `@aws-sdk/s3-request-presigner` | ^3.1023.0 | Direct browser-to-storage uploads |
+No intermediate data model needed. Query GraphQL → transform to this shape in a `useQuery` select function → pass to `<ForceGraph2D graphData={data} />`.
 
 ---
 
-## Version Compatibility Matrix
+## Version Compatibility
 
 | New Dep | Requires | Project Has | Compatible? |
 |---------|----------|-------------|-------------|
-| `ai` ^6.0.145 | Node.js 18+ | Node.js 18+ | ✅ |
-| `ai` ^6.0.145 | Zod `^3.25.76 \|\| ^4.1.8` | Zod `^4.1.12` | ✅ |
-| `@ai-sdk/google` ^3.0.57 | Zod `^3.25.76 \|\| ^4.1.8` | Zod `^4.1.12` | ✅ |
-| `@ai-sdk/openai` ^3.0.50 | Zod `^3.25.76 \|\| ^4.1.8` | Zod `^4.1.12` | ✅ |
-| `sharp` ^0.34.5 | Node.js `^18.17.0 \|\| ^20.3.0 \|\| >=21.0.0` | Node.js 18+ | ✅ (verify minor ≥18.17) |
+| `react-force-graph-2d` ^1.29.1 | `react: "*"` | React 19.0.0 | ✅ |
+| `react-force-graph-2d` ^1.29.1 | No Node.js constraint | N/A (frontend only) | ✅ |
 
 ---
 
@@ -334,21 +298,14 @@ None required for v1.
 
 | Claim | Source | Confidence |
 |-------|--------|------------|
-| AI SDK v6.0.145 supports Zod 4 (`^4.1.8`) | npm registry peer dependencies, verified | HIGH |
-| AI SDK `generateObject` is **deprecated** in v6 | GitHub source: `generate-object.ts` JSDoc `@deprecated` annotation | HIGH |
-| AI SDK v6 pattern: `generateText` + `Output.object()` | GitHub source: `output.ts`, npm README examples | HIGH |
-| AI SDK supports image input via `ImagePart` content type | GitHub source: `language-model-v4-prompt.ts` — `image-data` and `image-url` types | HIGH |
-| All AI SDK providers peer-depend on `zod ^3.25.76 \|\| ^4.1.8` | npm registry, verified for all three providers | HIGH |
-| AI SDK v7 is in beta (v7.0.0-beta.62) | npm registry version list | HIGH |
-| sharp 0.34.5 is current stable, 0.35.0-rc.0 is next | npm registry dist-tags, verified | HIGH |
-| sharp `.extract({ left, top, width, height })` API | GitHub source: `resize.js`, verified with JSDoc | HIGH |
-| sharp requires Node.js `^18.17.0 \|\| ^20.3.0 \|\| >=21.0.0` | npm registry engines field | HIGH |
-| sharp `.metadata()` includes EXIF data extraction | GitHub source: `input.js` | HIGH |
-| MinIO Docker image available and current | Docker Hub API, verified latest tag 2025-09-07 | HIGH |
-| @aws-sdk/client-s3 at v3.1023.0 | npm registry, verified | HIGH |
-| Gemini 2.5 Flash bounding box support | Training data + Google AI documentation references | MEDIUM |
-| Gemini 2.5 Flash pricing ~$0.15/1M input tokens | Training data, may have changed | LOW |
-| Claude lacks native bounding box output | Training data, Anthropic docs | MEDIUM |
-| LLM-native segmentation viability for household items | Inference from vision model capabilities, not empirical | MEDIUM |
-
-**Key uncertainty:** The LLM-native segmentation approach (using Gemini bounding boxes instead of SAM/YOLO) is the highest-risk recommendation. It should work well for clearly separated items on a table/shelf but may struggle with overlapping or densely packed items. **Recommend a spike/prototype early in implementation to validate bounding box quality before committing to this approach.** If quality is insufficient, the fallback is adding a Replicate API call for SAM 2 segmentation — the sharp cropping code remains the same.
+| react-force-graph-2d v1.29.1, last release Feb 2026 | npm registry `time` field, verified | HIGH |
+| react-force-graph-2d peer dep `react: "*"` | npm registry, verified | HIGH |
+| 251K npm downloads/week | npm registry download API, verified | HIGH |
+| Canvas rendering via force-graph, d3-force-3d physics | GitHub README + npm dependencies, verified | HIGH |
+| Full API: nodeVal, nodeColor, nodeVisibility, nodeCanvasObject, onNodeClick, d3Force, zoom, zoomToFit | GitHub README (vasturiano/react-force-graph), verified | HIGH |
+| @react-sigma/core v5.0.6, supports React 19 | npm registry peerDependencies, verified | HIGH |
+| sigma.js uses WebGL rendering | GitHub README (jacomyal/sigma.js), verified | HIGH |
+| reagraph depends on Three.js + @react-three/fiber | npm registry dependencies, verified | HIGH |
+| react-cytoscapejs v2.0.0, last published Sep 2022 | npm registry time field, verified | HIGH |
+| Bundle size estimates (~105KB gzipped total) | npm `dist.unpackedSize` + typical gzip ratios | MEDIUM |
+| Performance characteristics (FPS by node count) | Training data + d3-force documentation notes | MEDIUM |

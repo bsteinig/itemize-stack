@@ -1,304 +1,158 @@
 # Project Research Summary
 
-**Project:** Itemize — Image Ingestion Milestone
-**Domain:** Image-to-structured-data LLM extraction for personal inventory management
-**Researched:** 2025-07-15 to 2025-07-18
-**POC Validated:** 2026-04-04
-**Confidence:** HIGH — validated by working POC
-
-## POC Validation Results (2026-04-04)
-
-A CLI spike (`scripts/image-poc/`) validated the core research recommendations against real photos. Three test scenarios: desk electronics (4 items), workshop tools (7 items), and a bookshelf with mixed decor/books (8 items).
-
-**What the research got right:**
-- ✅ Gemini 2.5 Flash is the right primary model — quality, cost, and bounding box support all confirmed
-- ✅ Vercel AI SDK v6 `generateText` + `Output.object()` works for structured vision extraction
-- ✅ Two-pass extraction avoids context explosion — lightweight pass 1, focused pass 2
-- ✅ ID-based entity matching works — LLM returns existing category/location IDs reliably
-- ✅ New category/location suggestion works — LLM suggests "Home Decor", "Fasteners", etc. when no match
-- ✅ sharp handles EXIF rotation and bounding box cropping well
-- ✅ Cost is negligible (~$0.002/image paid, free tier sufficient for testing)
-
-**What the research got wrong or missed:**
-- ⚠️ `z.record()` with complex value schemas fails with Gemini — returns empty `{}`. Must use `z.array({key, value, confidence})` instead. This is a critical implementation detail not covered in research.
-- ⚠️ Model name `gemini-2.5-flash-preview-05-20` from research is deprecated. Current model: `gemini-2.5-flash`
-- ⚠️ Prompts must explicitly exclude furniture/fixtures/shelving or LLM identifies drawers as items. Research mentioned "ambiguous segmentation granularity" but not this specific failure mode.
-- ⚠️ Bounding boxes need ~10% padding — raw crops clip item edges. Research didn't cover this.
-- ℹ️ Research estimated ~$0.15/1M input tokens; actual paid pricing is $0.30/1M input, $2.50/1M output (still cheap)
-
-**Performance baselines (from POC):**
-| Metric | Value |
-|--------|-------|
-| Items per image | 4-8 (tested) |
-| Latency (two-pass) | 10-28s |
-| Tokens per image | 4K-7.6K |
-| Cost per image (paid) | ~$0.002 |
-| Category matching accuracy | High (correct ID selection with 9 fixtures) |
-| Metadata fill rate | ~60-80% of visual fields populated |
-| Bounding box quality | Good with 10% padding |
+**Project:** Itemize v1.1 — Graph Visualizer
+**Domain:** Force-directed graph visualization for personal inventory management
+**Researched:** 2026-04-06
+**Confidence:** HIGH
 
 ## Executive Summary
 
-The image ingestion pipeline converts photos of physical items into structured inventory records using modern vision LLMs. Research reveals this is a **solved architectural pattern** with well-established best practices: REST upload, asynchronous processing, LLM-based extraction with structured output, and mandatory user review. The recommended approach uses **Vercel AI SDK with Gemini 2.5 Flash** as primary model (10-15x cheaper than GPT-4o with native bounding box support), stores images on local filesystem with an abstraction layer for future S3 migration, and integrates as a new vertical slice alongside existing GraphQL CRUD operations.
+The graph visualizer adds an Obsidian-style force-directed graph page to the Itemize inventory app, letting users visually explore relationships between items, categories, locations, and tags. This is a well-understood problem space — force-directed graph visualization has been refined across Obsidian, TheBrain, Logseq, Neo4j Bloom, and dozens of d3-based tools over 10+ years. The recommended approach is to add **one new frontend dependency** (`react-force-graph-2d`), **one new GraphQL query** (`graphData`), and **one new repo function** — no new database tables, no new backend services, no new infrastructure. The entire feature is a read-only view layer over existing data.
 
-The critical success factor is the **review UI** — it must be faster than manual entry or the feature has negative value. Card-based triage (not repurposed CRUD forms) with one-click accept/reject is mandatory. The second critical factor is **avoiding LLM over-engineering**: modern vision models can identify and extract multiple items from a single photo without requiring separate segmentation models (SAM/YOLO). Start simple with LLM-only extraction; only add segmentation if testing proves it necessary.
+The technical approach is clear and low-risk: compute the graph shape (nodes + edges) server-side in a single optimized SQL query, then render client-side with `react-force-graph-2d` using HTML5 Canvas. Canvas was chosen over SVG (which breaks down at 500+ nodes) and WebGL (overkill for <10K nodes). The library handles force physics, pan/zoom, drag, hit testing, and click events out of the box — every v1.1 requirement maps to a built-in prop or callback. Bundle impact is ~105KB gzipped, lighter than the existing recharts dependency.
 
-Key risks include prompt context explosion (sending all category schemas degrades output quality), entity resolution gaps (LLM returns "Electronics" but workspace has "Electronic Devices"), and schema hallucination (LLM invents serial numbers not visible in photos). All are preventable with proper architecture: two-pass extraction (identify → extract metadata for matched categories only), explicit ID-based entity matching, and schema design that marks non-visual fields as optional. The foundation phase must implement these patterns correctly — retrofitting staged failure handling or entity resolution onto a monolithic pipeline is effectively a rewrite.
+The primary risks are all well-documented and preventable: (1) putting simulation state in React state instead of refs (causes 60fps re-render thrashing), (2) reusing existing entity queries instead of a dedicated graph query (causes 10x over-fetching), and (3) forgetting cleanup on component unmount (causes memory leaks on navigation). All three are Phase 1 architectural decisions — get them right at the start and the rest flows smoothly. The feature is small enough (8 new files, 3 modified files) to ship in a focused sprint.
 
 ## Key Findings
 
 ### Recommended Stack
 
-**Core decision:** Vercel AI SDK (`ai` v6) provides provider-agnostic LLM integration with Zod-native structured output. **Critical API change:** v6 deprecates `generateObject` in favor of `generateText` with `Output.object({ schema })`. The project already uses Zod 4 pervasively; AI SDK leverages existing validation schemas directly.
+One new dependency. Everything else is already installed.
 
 **Core technologies:**
-- **`ai` (6.0.145)**: LLM abstraction with `generateText` + `Output.object()` for structured vision extraction — provider swap is one line, automatic retries on validation failures
-- **`@ai-sdk/google` (3.0.57)**: Gemini 2.5 Flash primary provider — native bounding box support, 10-15x cheaper than GPT-4o (~$0.15/1M tokens vs. ~$2.50/1M)
-- **`@ai-sdk/openai` (3.0.50)**: GPT-4o fallback provider — zero-cost addition due to provider-agnostic design, swap with one line if Gemini quality insufficient
-- **`sharp` (0.34.5)**: Node.js image processing (resize, crop, thumbnail, EXIF handling) — 4-5x faster than alternatives, handles EXIF rotation automatically
-- **Local filesystem + Docker volume**: V1 image storage via Node.js `fs/promises` — simplest solution for single-server deployment, served through existing nginx gateway, abstraction layer enables zero-code S3 migration later
-- **`@fastify/multipart` (9.4.0)**: Already installed (9.3.0) for workspace transfer feature — handles image uploads with streaming, no new dependency
+- **`react-force-graph-2d` ^1.29.1:** Force-directed graph React component — Canvas rendering, d3-force physics, declarative props for every v1.1 requirement. 251K npm downloads/week, active maintenance, peer dep `react: "*"` works with React 19. Minutes to integrate.
+- **Existing stack (no changes):** TanStack Query (fetch + cache graph data), TanStack Router (navigate on double-click), Tailwind + shadcn/ui (layout, toggles, legend), Drizzle ORM (graph data query)
 
-**Why NOT alternatives:**
-- Raw OpenAI/Google SDKs: Provider lock-in, manual JSON schema construction, no automatic validation/retry
-- Claude models: No native bounding box output — cannot return spatial coordinates for segmentation
-- SAM/YOLO segmentation models: Requires Python sidecar or ONNX runtime, GPU for speed, massive model files — over-engineered when vision LLM handles it
-- S3/MinIO for v1: Extra container, ~1.5MB SDK deps, presigned URL complexity — filesystem + Docker volume sufficient for single-server personal app
-
-**Version compatibility confirmed:**
-- AI SDK 6.0.145 peer dependency `zod ^4.1.8` matches project's `^4.1.12` ✅
-- sharp 0.34.5 requires Node.js 18.17.0+ (project has 18+) ✅
-- All dependencies compatible with existing stack
+**What NOT to add:** Three.js/WebGL (overkill), graphology (data lives in PostgreSQL), Zustand/Jotai (UI state is local), full d3 (library exposes d3-force via ref), Web Workers (not needed under 10K nodes).
 
 ### Expected Features
 
-**Must have (table stakes):**
-- **Camera capture (mobile) + file upload** — users on mobile default to camera; desktop users to file picker
-- **Multi-item identification from group photo** — inevitably users photograph shelves/drawers, not just individual items
-- **Name, category, description extraction** — core structured output per item
-- **Category matching from existing workspace categories** — LLM maps to user's taxonomy
-- **Metadata field population based on category schema** — strongest differentiator; most inventory apps only extract name + category
-- **Review/confirmation UI with edit capability** — mandatory user review before creation prevents trust issues
-- **Cropped thumbnails stored with items** — users expect to see images after creation
-- **Per-item accept/reject** — allow accepting 4 good items while editing 1 problem item
+**Must have (table stakes — P1):**
+- Force-directed layout with organic clustering
+- Color-coded nodes by entity type (item/category/location/tag)
+- Node size scales with connection count
+- Hover → highlight neighborhood (dim non-neighbors)
+- Click to select + persistent highlight; double-click → navigate to entity detail
+- Toggle category/location/tag node visibility
+- Edge type differentiation (color/dash per relationship type)
+- Node labels, legend/color key, zoom & pan, responsive canvas, loading state
 
-**Should have (competitive):**
-- **Location inference from photo context** — suggest "Kitchen" if items match kitchen categories
-- **New category/location suggestion** — LLM proposes, user confirms during review
-- **Parent-child relationship inference** — one level (container → contents visible in photo)
-- **Processing progress indicator** — "Analyzing photo..." → "Identifying items..." → "Ready for review"
-- **Confidence indicators per field** — show which extractions the LLM was certain about
+**Should have (post-validation — P2):**
+- Search → highlight and center on node
+- Entity thumbnails in item nodes (leverages existing image system)
+- Drag nodes to reposition
+- Fit-to-screen button
 
-**Defer to v2:**
-- Duplicate detection (fuzzy matching against existing items) — high complexity
-- EXIF GPS for location inference — low confidence, most users disable GPS on photos
-- Extraction history / undo / re-process — nice-to-have polish
-- Batch multi-image processing — adds significant pipeline state management complexity
-- Image quality warnings (blurry, dark) — marginal value
-
-**Anti-features (deliberately NOT build):**
-- Real-time camera stream analysis — massively complex, battery-draining, poor mobile UX
-- Barcode/QR scanning — different problem domain, separate feature if needed
-- Automatic background ingestion (no review) — users explicitly want review-before-creation
-- Client-side ML models — adds bundle size, inconsistent across devices, backend processing simpler
+**Defer (v1.2+):**
+- Sidebar detail panel on select
+- Local graph mode (N-hop neighborhood)
+- Tag nodes as toggleable type (vs. just edges)
+- Configurable force parameters UI
+- 3D visualization, graph editing, real-time updates, analytics, minimap, export
 
 ### Architecture Approach
 
-The pipeline integrates as a **new vertical slice** with two new concerns: file I/O (image upload/storage) and external API calls (LLM). Architecture mirrors the existing `workspace-transfer` pattern: **REST for file operations, GraphQL for data operations.**
+The graph integrates as a read-only view layer: one new repo function assembles nodes/edges from 4 existing tables via optimized SQL, one new resolver enforces auth, one new TanStack Query hook caches the result. The frontend is three components: `GraphPage` (container + state), `GraphCanvas` (ForceGraph2D wrapper), `GraphToolbar` (toggles). Filtering happens client-side on the full cached dataset — toggles are instant, no refetching. Lazy loading via TanStack Router + Vite chunking ensures zero impact on initial bundle.
 
 **Major components:**
-1. **Upload Route** (`src/routes/ingest.ts`) — REST endpoint receives multipart image, authenticates via Better Auth, kicks off pipeline
-2. **Ingestion Service** (`src/services/ingestion/pipeline.ts`) — orchestrates upload → segment → extract → save stages, manages session state
-3. **File Storage Service** (`src/services/storage/`) — abstraction layer stores/retrieves images (filesystem v1, S3 future), generates URLs
-4. **LLM Service** (`src/services/ingestion/llm.ts`) — builds prompt with image + workspace context, calls vision LLM, validates Zod output
-5. **Ingestion Repo** (`src/repo/ingestion.ts`) — CRUD for ingestion sessions and proposed items (new DB tables)
-6. **Ingestion Resolvers** (GraphQL) — queries/mutations for review UI to load proposed items, accept/edit/reject per item
-7. **Review UI** (`itemize-web/src/components/ingestion/`) — card-based triage interface (not repurposed CRUD form)
-8. **Entity Image Support** — new `entity_images` table, associations with items/categories/locations
-
-**Key patterns to follow:**
-- **Service-layer pipeline** — complex multi-step operations live in `src/services/`, not resolvers (workspace-transfer precedent)
-- **REST + GraphQL split** — `POST /api/ingest/upload` for multipart, GraphQL for review/CRUD
-- **Zod validation for LLM output** — treat LLM responses as untrusted external input, validate before storing
-- **Context injection** — load workspace categories (with metadata schemas) and locations, include in LLM prompt for intelligent matching
-- **Staged state machine** — persist intermediate results: `uploaded → processing → extracted → ready_for_review → completed`
-
-**Data flow:**
-1. Upload: User captures image → REST endpoint saves to storage → creates session record
-2. Process: Segmentation identifies items → LLM extracts structured data per item → validates with Zod → saves proposed items
-3. Review: GraphQL loads proposed items → UI shows card-based triage → user accepts/edits/rejects per item
-4. Create: Accepted items created via **existing repos** (validation, DataLoaders, workspace scoping, audit trails all apply)
-
-**Integration points:**
-- Final item creation goes through existing `createItem`, `createCategory`, `createLocation` mutations — reuses all existing business logic
-- New `entity_images` table decouples image storage from existing `asset`/`assetType` string fields (emoji/icons)
-- nginx gateway already routes `/api/*` to backend, `client_max_body_size 100M` supports uploads
-- Add nginx location block for `/images/` to serve stored files with caching headers
+1. **`repo/graph.ts`** — Single `findGraphData(workspaceId)` function; queries items, categories, locations, tags + tag_instances; assembles `{ nodes, edges }` with precomputed `connectionCount`
+2. **GraphQL schema + resolver** — `GraphData`, `GraphNode`, `GraphEdge` types; `graphData(workspaceId)` query with auth/workspace membership checks
+3. **`useGraphData` hook** — TanStack Query with `graphKeys.data(workspaceId)`, 5-minute `staleTime`, invalidated by entity mutations via existing `invalidationRegistry`
+4. **`GraphPage` → `GraphCanvas` + `GraphToolbar`** — Container holds toggle/highlight state, filters data, passes to Canvas wrapper; toolbar uses existing shadcn Toggle components
 
 ### Critical Pitfalls
 
-1. **Over-Engineering Image Segmentation** — Teams add SAM/YOLO before testing what raw vision LLM can do. Modern vision models identify multiple objects in a single image without pixel-level segmentation. **Prevention:** Start LLM-only; use bounding boxes from LLM output to crop *after* extraction if thumbnails needed. Only add dedicated segmentation if LLM consistently fails on real test photos.
+1. **React re-render thrashing** — Force simulation updates 60x/sec; putting positions in React state freezes the UI. **Avoid:** Use `react-force-graph-2d` which keeps simulation state in refs and renders to Canvas. Never `setState` with position data.
 
-2. **Prompt Context Explosion** — Sending ALL categories with ALL metadata definitions burns tokens, hits context limits, and degrades quality. LLMs hallucinate matches when overwhelmed. **Prevention:** Two-pass extraction — pass 1 identifies items with lightweight category list, pass 2 extracts metadata using only matched category's schema. Cap context to 10-15 most-used categories.
+2. **Over-fetching graph data** — Reusing existing entity queries transfers 10x more data and requires 3+ round trips. **Avoid:** Build a dedicated `graphData` GraphQL query returning only `id`, `label`, `type`, `connectionCount`, and edge references (~50 bytes/node vs ~500 bytes with full entity fields).
 
-3. **LLM Output ↔ Entity Resolution Gap** — LLM returns "Electronics" but workspace has "Electronic Devices." No resolution layer causes hard failures or silent wrong matches. **Prevention:** Provide entities with IDs in prompt (`{ id: "cat_123", name: "..." }`), instruct LLM to return IDs. Backend fuzzy matches when LLM returns names. Support explicit `{ existingId: "cat_123" } | { suggested: "New Name" }` union type.
+3. **Memory leaks on navigation** — Force simulation runs via `requestAnimationFrame` and doesn't stop when the component unmounts. **Avoid:** Call `simulation.stop()` in `useEffect` cleanup. Test by navigating to/from graph 10x and checking memory.
 
-4. **Single Atomic Pipeline Without Staged Failure** — One long async function loses all progress on any failure. LLM timeout? Start over. **Prevention:** Pipeline state machine with persisted stages. Store intermediate results. Idempotent retry per stage. Partial success handling (present 4 good items, flag 1 for manual completion).
+4. **Soft-deleted ghost nodes** — Graph query must filter `deleted = false` AND validate edges against the filtered node set (items may reference deleted categories). **Avoid:** Bake soft-delete filtering into the repo function from day one; add test case for deleted entity exclusion.
 
-5. **Review UI Slower Than Manual Entry** — If reviewing a proposed item takes longer than creating manually, feature has negative value. Repurposed CRUD forms are wrong for triage. **Prevention:** Card-based triage with one-click accept, inline quick-edit, batch actions. Design for glance-confirm-move-on, not form navigation.
-
-6. **Schema Hallucination From Complex JSON** — Asking for serial numbers, purchase dates, weight — LLM fabricates plausible values not in the photo. **Prevention:** Only include visually-extractable fields in prompt (brand, color vs. serial number, purchase date). Prefer omission over guessing. Mark LLM-sourced values in UI. Request confidence scores, filter low-confidence fields.
-
-7. **Ambiguous Segmentation Granularity** — Toolbox with tools inside: 1 item or parent + children? User intent problem, not CV problem. **Prevention:** Default to moderate granularity with parent-child. Review UI supports merge/split. Optionally prompt for intent ("Individual items" vs. "Items in container") before processing.
-
-**Technical debt to avoid:**
-- Hardcoded LLM provider everywhere — wrap in abstraction from day one (switching provider requires one config change, not pipeline code changes)
-- Inline prompt strings — extract to versioned templates immediately (prompt changes should not require code deploys)
-- No token/cost tracking — log tokens per request from day one (avoid surprise API bills)
-- EXIF orientation handling — use `sharp(buffer).rotate()` to apply EXIF auto-orientation (iOS/Android encode orientation differently)
+5. **Stale graph after CRUD** — New `graphKeys` won't be in the existing invalidation registry. **Avoid:** Add `graphKeys.all()` invalidation to all entity mutation types when creating the hook.
 
 ## Implications for Roadmap
 
-Based on research, suggested phase structure reflects **strict dependency ordering** and **critical UX sequencing**:
+Based on research, suggested phase structure:
 
-### Phase 1: Foundation & Storage Infrastructure
-**Rationale:** Image storage is foundational — needed by pipeline AND useful independently. Items/categories/locations gain image capability regardless of ingestion. Must build storage abstraction correctly from start (filesystem-to-S3 swap later).
+### Phase 1: Backend Graph API
+**Rationale:** The entire frontend depends on having the right data shape. The dedicated `graphData` query is the foundation — get it right first and frontend development can proceed against a real API.
+**Delivers:** `graphData(workspaceId)` GraphQL query returning `{ nodes, edges }` with auth, workspace scoping, soft-delete filtering, and precomputed connection counts.
+**Addresses:** Graph Data Query (foundation for all features)
+**Avoids:** Over-fetching (Pitfall 2), ghost nodes from soft-delete (Pitfall 7), workspace authorization bypass (Security)
+**Scope:** 3 files: `repo/graph.ts`, schema additions, resolver addition. Follows existing patterns exactly.
 
-**Delivers:**
-- `entity_images` table with associations to items/categories/locations
-- File storage service with interface (`store`, `getUrl`, `delete`) + local filesystem implementation
-- Docker volume for persistent storage
-- nginx location block for serving images
-- Image display components for existing entities
+### Phase 2: Frontend Data Layer + Core Visualization
+**Rationale:** With the API in place, build the data hook and core graph component together — they're tightly coupled and the graph component needs real data to tune force parameters. This is the largest phase but the pieces are well-defined. Installing `react-force-graph-2d` and wiring it up is straightforward because every requirement maps to a built-in prop.
+**Delivers:** Working graph page with force-directed layout, color-coded nodes, size scaling, hover highlight, click select, double-click navigate, labels, zoom/pan, toggle controls, edge type differentiation, legend, loading/empty states.
+**Addresses:** All P1 features from FEATURES.md
+**Avoids:** Re-render thrashing (Pitfall 1 — Canvas rendering via library), memory leaks (Pitfall 3 — cleanup on unmount), SVG scaling (Pitfall 4 — Canvas from day one), layout instability (Pitfall 5 — warmupTicks), stale data (Pitfall 8 — invalidation wiring)
+**Scope:** 8 new frontend files, 3 modified files, 1 npm install, Vite chunk config.
 
-**Addresses:** Foundation for all image features, not just ingestion
-**Avoids:** Pitfall "storing images in PostgreSQL" (Anti-pattern 3)
+### Phase 3: Integration & Polish
+**Rationale:** Route wiring, sidebar navigation, and interaction polish are the final layer. This phase is small and mechanical — mostly connecting things that already work.
+**Delivers:** Graph accessible from sidebar navigation, lazy-loaded route, double-click navigation working end-to-end, click/drag disambiguation verified on touch, responsive canvas sizing, DPI-aware rendering.
+**Addresses:** Route integration, navigation entry, responsive behavior
+**Avoids:** Click/drag ambiguity (Pitfall 6 — test on touch devices)
+**Scope:** Route file, sidebar constant update, touch testing.
 
-### Phase 2: Upload & Pipeline Architecture
-**Rationale:** Validate upload → store → retrieve cycle before adding LLM complexity. Establish pipeline state machine architecture now (retrofitting state management is a rewrite).
-
-**Delivers:**
-- REST upload endpoint (`POST /api/ingest/upload`) following workspace-transfer pattern
-- `ingestion_sessions` and `proposed_items` database tables
-- Pipeline orchestrator with staged state machine
-- Image preprocessing (resize, EXIF orientation, validation)
-- LLM service interface with provider abstraction
-
-**Uses:** `@fastify/multipart` (existing), `sharp`, filesystem storage
-**Avoids:** Pitfall 4 (single atomic pipeline), Anti-pattern 2 (synchronous pipeline in request handler)
-
-### Phase 3: LLM Integration & Extraction
-**Rationale:** Core intelligence layer — most complexity and unknowns here. Two-pass architecture and entity resolution must be designed correctly from start.
-
-**Delivers:**
-- AI SDK integration (`ai`, `@ai-sdk/google`, `@ai-sdk/openai`)
-- Prompt templates with two-pass architecture (identify → extract metadata)
-- Context builder (loads workspace categories/locations with bounded context)
-- Entity resolution layer (ID matching, fuzzy name matching, "new" suggestion handling)
-- Zod validation for structured LLM output
-- Bounding box extraction (optional: crop generation)
-
-**Uses:** Gemini 2.5 Flash primary, GPT-4o fallback
-**Implements:** LLM Service component
-**Avoids:** Pitfall 1 (over-engineering segmentation), Pitfall 2 (context explosion), Pitfall 3 (entity resolution gap), Pitfall 6 (schema hallucination)
-
-### Phase 4: Review UI & Item Creation
-**Rationale:** Make-or-break UX phase. Pipeline is worthless if review is painful. Purpose-built triage interface, not CRUD form repurposing.
-
-**Delivers:**
-- GraphQL queries/mutations for ingestion sessions
-- Card-based review UI with image preview
-- Inline quick-edit for name/category/location/metadata
-- Per-item accept/reject/skip actions
-- Batch actions (accept all, reject all)
-- Confidence indicators on fields
-- Item creation via existing repos (reuses all validation/scoping/audit logic)
-
-**Uses:** Existing GraphQL stack, TanStack Query, Radix UI
-**Implements:** Review UI component, Ingestion Resolvers
-**Avoids:** Pitfall 5 (review UI slower than manual entry), Pitfall 7 (no merge/split capability)
-
-### Phase 5: Polish & Production Readiness
-**Rationale:** User-facing quality-of-life improvements and operational requirements before launch.
-
-**Delivers:**
-- Processing progress indicator with staged updates
-- Error recovery (retry per stage, partial success handling)
-- Token/cost tracking and logging
-- Parent-child relationship UI
-- Image quality validation
-- Workspace scoping verification
-- Mobile camera capture testing (iOS/Android)
-
-**Uses:** Existing infrastructure
-**Addresses:** UX pitfalls, security, performance
+### Phase 4: Post-Validation Enhancements (P2 Features)
+**Rationale:** Ship the core graph, validate that users engage with it, then add discoverability features. Search, thumbnails, and drag are polish — they make a good graph great but aren't needed to prove the concept.
+**Delivers:** Search → highlight, entity thumbnails in nodes, drag to reposition, fit-to-screen button.
+**Addresses:** P2 features from FEATURES.md
+**Scope:** Incremental additions to existing components.
 
 ### Phase Ordering Rationale
 
-- **Storage first, pipeline second** — storage is useful independently and tested in isolation before LLM complexity
-- **Upload before extraction** — validate file handling works before expensive LLM calls
-- **LLM service before review UI** — review UI needs data to display; LLM must produce proposals
-- **Review UI before polish** — core UX must work before adding progress indicators
-- **Foundation phase critical** — entity resolution, two-pass prompts, staged state machine cannot be retrofitted easily
+- **Backend before frontend** because the graph query shape drives all frontend types, hooks, and component props. Developing against mock data creates a translation layer that must be deleted later.
+- **Data layer + visualization together** because force tuning (charge strength, link distance, cooldown) can only be done with real data. Splitting these into separate phases means re-tuning later.
+- **Integration last** because route wiring and sidebar changes are trivial and depend on everything else being functional.
+- **P2 features deferred** because the core graph delivers 90% of the value. Search and thumbnails are additive, not foundational.
 
 ### Research Flags
 
-**Phases needing deeper research during planning:**
-- **Phase 3 (LLM Integration):** Prompt engineering iterative — will need testing with real workspace data to optimize context size, extraction quality, and cost. Plan for 2-3 iteration cycles.
+Phases likely needing deeper research during planning:
+- **Phase 2 (Core Visualization):** Force tuning parameters need experimentation with real inventory data. The STACK.md provides starting values (`charge: -120`, `link distance: 80`, `cooldownTicks: 200`) but these must be adjusted during implementation. No external research needed — just iterative tuning.
 
-**Phases with standard patterns (skip research-phase):**
-- **Phase 1 (Foundation):** Image storage via filesystem/S3 is well-documented, established patterns
-- **Phase 2 (Upload):** Multipart upload with Fastify is existing pattern in codebase (workspace-transfer)
-- **Phase 4 (Review UI):** Standard React form/list patterns, already have component library (Radix UI)
+Phases with standard patterns (skip research-phase):
+- **Phase 1 (Backend API):** Follows the exact pattern of existing repo functions and resolvers. No unknowns.
+- **Phase 3 (Integration):** Follows existing route/sidebar patterns verbatim. No unknowns.
+- **Phase 4 (P2 Features):** All features are well-documented in the react-force-graph-2d API. No unknowns.
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | **HIGH** | AI SDK, sharp, Fastify multipart all verified from docs/package registry. Gemini pricing LOW confidence (may have changed), but cost advantage vs. GPT-4o confirmed in principle. |
-| Features | **HIGH** | Table stakes based on analysis of existing inventory/cataloging tools. Metadata field population as differentiator confirmed by research. |
-| Architecture | **HIGH** | Patterns derived from actual codebase analysis. Workspace-transfer precedent provides concrete implementation reference. Pipeline architecture well-established in LLM space. |
-| Pitfalls | **HIGH** | Well-trodden domain with extensive community learnings. Specific pitfalls verified against this project's architecture. Confidence scores per pitfall range MEDIUM-HIGH. |
+| Stack | HIGH | `react-force-graph-2d` verified on npm registry — version, peer deps, downloads, API surface all confirmed. Only one new dependency. |
+| Features | HIGH | Patterns well-established across Obsidian, TheBrain, Logseq, Neo4j Bloom. Inventory-specific adaptations (typed nodes, typed edges, entity toggles) are straightforward. |
+| Architecture | HIGH | Based on direct codebase analysis of existing repo/resolver/hook/route patterns. The graph feature follows every existing convention. |
+| Pitfalls | HIGH | Force graph pitfalls are extremely well-documented. All critical pitfalls (re-render thrashing, over-fetching, memory leaks) have clear prevention strategies that align with the chosen architecture. |
 
-**Overall confidence:** **HIGH**
+**Overall confidence:** HIGH
 
 ### Gaps to Address
 
-**LLM-native segmentation viability (MEDIUM confidence):**
-The recommendation to use Gemini bounding boxes instead of SAM/YOLO is based on inference from vision model capabilities, not empirical testing. Bounding boxes should work well for clearly separated items but may struggle with overlapping/densely packed objects. **Mitigation:** Plan a spike/prototype early in Phase 3 to validate bounding box quality with real test photos before committing. Fallback is Replicate API for SAM 2 segmentation (sharp cropping code unchanged).
-
-**Prompt optimization iteration count unknown:**
-Two-pass prompt architecture is sound, but exact context size, category limit (10-15 suggested), and prompt wording will require iterative testing with workspace data. Initial prompts are educated guesses. **Mitigation:** Budget 2-3 iteration cycles in Phase 3 for prompt refinement based on extraction quality metrics.
-
-**Mobile camera capture browser compatibility:**
-`<input type="file" accept="image/*" capture="environment">` support varies by browser. iOS Safari and Android Chrome confirmed, but behavior differs (some open native camera, some open camera within browser). **Mitigation:** User testing on real devices required in Phase 5.
-
-**Cost per extraction actual value:**
-Gemini 2.5 Flash pricing ~$0.15/1M input tokens is LOW confidence (training data may be outdated). Cost advantage over GPT-4o (~$2.50/1M) is confirmed in principle. **Mitigation:** Log token usage from first integration. Calculate actual cost per extraction. Set budget alerts.
-
-**Entity resolution fuzzy matching quality:**
-Resolution layer design (ID-based matching + fuzzy name fallback) is architecturally sound, but fuzzy matching thresholds (how close is "Electronics" to "Electronic Devices"?) will need tuning. **Mitigation:** Start with strict ID-only matching. Add fuzzy matching as enhancement if LLM consistently returns names instead of IDs.
+- **Force tuning parameters** are starting estimates, not validated. Charge strength, link distance, and cooldown ticks need tuning with real inventory data during Phase 2. Low risk — adjustment is trivial via props.
+- **Bundle size estimates** (~105KB gzipped) are based on unpacked sizes and typical gzip ratios, not measured. Verify after `pnpm add` with actual Vite build output.
+- **Performance at 3,000+ nodes** is projected from d3-force documentation and community benchmarks, not tested with Itemize data specifically. Low risk — personal inventory rarely exceeds a few hundred items.
+- **Touch device interaction** (click/drag/pinch) needs manual testing. `react-force-graph-2d` handles pointer events but mobile behavior should be verified during Phase 3.
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- **Codebase analysis:** `itemize-graphql/src/` — all architecture patterns derived from actual code
-- **Existing precedents:** `src/routes/workspace-transfer.ts`, `src/services/workspace-transfer/` — REST + multipart + service pattern confirmed
-- **Package verification:** AI SDK npm registry, sharp documentation, Fastify multipart docs — version compatibility verified
-- **Database schema:** `src/db/schema.ts` — confirmed asset/assetType fields are string-based (emoji/icons)
-- **Nginx config:** `gateway/nginx.dev.conf` — confirmed `/api/*` routing and 100MB body limit
+- npm registry: `react-force-graph-2d` v1.29.1 — version, peer deps (`react: "*"`), downloads (251K/week), last release (Feb 2026)
+- npm registry: `@react-sigma/core`, `sigma`, `graphology`, `reagraph`, `react-cytoscapejs` — for alternatives comparison
+- GitHub: `vasturiano/react-force-graph` — full API documentation (nodeVal, nodeColor, nodeVisibility, nodeCanvasObject, onNodeClick, d3Force, zoom, zoomToFit)
+- Itemize codebase: `repo/items.ts`, `graphql/schema.ts`, `resolvers.ts`, `hooks/items/`, `data/fragments/`, `lib/query-keys.ts`, `constants/sidebar.ts`, `routes/_app/_layout/` — existing patterns verified by direct inspection
+- Obsidian Graph View — interaction patterns, force behavior, filtering UX
+- TheBrain — typed relationships, focused navigation model
 
 ### Secondary (MEDIUM confidence)
-- **LLM structured output patterns:** OpenAI/Anthropic/Google documentation — behaviors evolve with model updates but core patterns stable
-- **Vision model capabilities:** Training data synthesis — bounding box support confirmed for Gemini, Claude lacks support
-- **Pitfall patterns:** Extensive community learnings (OpenAI forums, HuggingFace discussions, production pipeline experience) — well-established but specific model behaviors may vary
-- **Image-to-data pipeline patterns:** Receipt scanning, product cataloging, document extraction domains — mature patterns, high transferability
-
-### Tertiary (LOW confidence)
-- **Gemini 2.5 Flash pricing:** Training data, may have changed — verify current pricing during implementation
-- **LLM segmentation quality:** Inference from capabilities, not empirical — spike/prototype required
-- **EXIF handling specifics:** General iOS/Android behavior known, but edge cases exist
+- Bundle size estimates (~105KB gzipped) — calculated from npm `dist.unpackedSize` + typical gzip ratios
+- Performance characteristics (FPS by node count) — d3-force documentation + community benchmarks
+- `react-force-graph-2d` internal cleanup behavior on unmount — training data consensus, should verify during implementation
 
 ---
-*Research completed: 2025-07-18*
+*Research completed: 2026-04-06*
 *Ready for roadmap: yes*

@@ -1,285 +1,466 @@
 # Pitfalls Research
 
-**Domain:** Image-to-structured-data LLM extraction pipeline for personal inventory
-**Researched:** 2025-07-18
-**Confidence:** HIGH (well-trodden domain with extensive community learnings; pitfalls verified against this project's specific architecture)
+**Domain:** Force-directed graph visualization added to existing React/GraphQL inventory app
+**Researched:** 2025-07-20
+**Confidence:** HIGH (graph visualization is well-studied; pitfalls mapped to Itemize's specific React 19 + TanStack + Mercurius + PostgreSQL architecture)
 
 ## Critical Pitfalls
 
-### Pitfall 1: Over-Engineering Image Segmentation
+### Pitfall 1: React Re-render Thrashing from Force Simulation State
 
 **What goes wrong:**
-Teams build an ML-based image segmentation pipeline (SAM, YOLO, etc.) to crop individual items before sending them to a vision LLM — adding massive complexity, a separate model dependency, and a fragile preprocessing step. The vision LLM (GPT-4o, Claude, Gemini) can already enumerate and describe multiple objects in a single image without pixel-level segmentation.
+Force-directed graph layouts run a physics simulation via `requestAnimationFrame`, updating node positions ~60 times per second during layout settlement. If node position data lives in React state (`useState` or a store), every tick triggers a full re-render cascade through the component tree. At 1000 nodes, this means 60 re-renders/sec × potentially thousands of React component reconciliations = frozen UI. The graph stutters, the browser tab becomes unresponsive, and interaction becomes impossible.
 
 **Why it happens:**
-"Image segmentation" sounds like a necessary first step in a multi-item pipeline. Traditional CV pipelines required it. But modern vision LLMs process the entire image holistically — they don't need cropped inputs to identify individual objects. The segmentation step becomes a costly middleman that introduces its own error modes (missed objects, wrong crop boundaries, over-segmentation of single items into parts).
+React developers' instinct is to put everything in React state. Graph libraries like d3-force return mutable position data on each simulation tick. Naively doing `setNodes(simulation.nodes())` in the `tick` handler puts the hot loop into React's reconciliation cycle. React 19's concurrent features don't help because the positions change every frame — there's no way to batch or defer 60fps position updates through a VDOM diffing pass.
 
 **How to avoid:**
-Start with a **single vision LLM call** that receives the full image and returns structured data for all identified items. The LLM acts as the "segmenter" conceptually — it identifies what's in the image and returns one JSON object per item. Only add actual image segmentation if the LLM consistently fails to distinguish items in dense/cluttered photos AND user testing confirms this is a real problem.
+- **Keep simulation state OUTSIDE React.** Use a `useRef` to hold the d3-force simulation and node/edge arrays. The simulation mutates positions in-place; React never sees these changes.
+- **Render to Canvas or WebGL, not SVG/DOM.** Use `<canvas>` with a `useRef` and draw directly in the `tick` callback. This bypasses React's DOM reconciliation entirely. Libraries like `react-force-graph-2d` (which wraps `force-graph` + `d3-force`) do this internally — they render to Canvas while exposing a React component API.
+- **Only update React state for discrete user interactions** (node selection, hover state, filter toggles) — never for continuous position changes.
+- If using a wrapper library (react-force-graph), let it own the rendering. Don't try to "sync" its internal state back into React state.
 
-If cropped thumbnails per item are needed (for the review UI and to store with created items), use the LLM's bounding box output (ask it to return approximate regions) to crop *after* extraction, not before. Or generate thumbnails from the original image using LLM-described positions.
+```typescript
+// ❌ WRONG: Simulation state in React
+const [nodes, setNodes] = useState(initialNodes);
+useEffect(() => {
+  const sim = d3.forceSimulation(nodes);
+  sim.on('tick', () => setNodes([...sim.nodes()])); // 60 re-renders/sec!
+}, []);
+
+// ✅ CORRECT: Simulation state in ref, render to canvas
+const canvasRef = useRef<HTMLCanvasElement>(null);
+const simRef = useRef<d3.Simulation>();
+useEffect(() => {
+  simRef.current = d3.forceSimulation(nodesData);
+  simRef.current.on('tick', () => {
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    // Draw directly — React never re-renders
+    drawGraph(ctx, simRef.current!.nodes(), edges);
+  });
+  return () => { simRef.current?.stop(); };
+}, [nodesData]);
+```
 
 **Warning signs:**
-- You're evaluating SAM/YOLO/Detectron2 before you've tested what the raw vision LLM can do with a full image
-- Pipeline has a "segmentation service" as a separate component before any LLM call exists
-- You're spending more time on segmentation accuracy than on extraction quality
+- React DevTools shows the graph component re-rendering 30-60 times per second
+- CPU usage spikes to 100% on a single core even with <100 nodes
+- Graph animation is janky/stuttery despite low node count
+- Browser "Page Unresponsive" warnings when loading the graph
 
 **Phase to address:**
-Phase 1 (Pipeline Foundation). Build LLM-only extraction first. Validate with real photos. Only add segmentation if LLM-only proves insufficient for multi-item photos — and even then, consider it a Phase 2+ enhancement.
+Phase 1 (Core graph component). This is an architectural decision that must be correct from the start — retrofitting from SVG/React-state to Canvas/ref is a complete rewrite.
 
 ---
 
-### Pitfall 2: Prompt Context Explosion Degrading Output Quality
+### Pitfall 2: Over-fetching Graph Data Through Existing Entity Queries
 
 **What goes wrong:**
-The prompt sends ALL categories (with all metadata definitions, all select options), ALL locations, and verbose instructions to the vision LLM. This burns tokens, increases cost, hits context limits, and — counterintuitively — *degrades* extraction quality. LLMs perform worse when overwhelmed with context; they start hallucinating matches to provided options instead of accurately describing what they see.
+The graph needs `{id, name, type, categoryId, locationId, parentId, tags}` per item — roughly 7 fields. But reusing the existing `ITEM_LIST_FIELDS` GraphQL fragment fetches 15+ fields per item including `description`, `asset`, `assetType`, `quantity`, `condition`, `rfidTag`, `favorite`, `createdAt`, `updatedAt`, `accessedAt`, `deleted`, `privacy`, plus nested `parent`, `category`, `location`, and `owner` objects with their own fields. For 5000 items, this means transferring ~10x more data than needed. Similarly, reusing the existing `items(workspaceId)` + `categories(workspaceId)` + `locations(workspaceId)` as three separate queries means three round trips and duplicate data (categories and locations appear both as standalone results AND nested within items).
 
 **Why it happens:**
-The instinct is "give the LLM everything it needs to make perfect matches." Itemize has dynamic metadata schemas per category — a category "Electronics" might have fields `brand (string)`, `model (string)`, `warranty_expires (date)`, `condition (select: new/used/refurbished)`. Sending every category's full schema creates a massive prompt. With 20 categories averaging 5 metadata definitions each, you're adding thousands of tokens of schema context before the image is even processed.
+The existing `ITEM_LIST_FIELDS`, `ITEMS_BY_WORKSPACE_QUERY`, and individual entity queries in `src/data/fragments/` were designed for list views and detail pages, not graph construction. The natural instinct is to reuse existing hooks (`useItemsByWorkspace`, etc.) to avoid "duplicating" queries. But graph visualization has fundamentally different data needs: it needs ALL entities with MINIMAL fields in ONE request, while list views need SOME entities with RICH fields in paginated requests.
 
 **How to avoid:**
-1. **Two-pass extraction:** First pass identifies items and suggests categories (lightweight prompt with just category names/descriptions). Second pass extracts metadata using only the matched category's schema.
-2. **Summarize, don't dump:** Send category names and one-line descriptions, not full metadata schemas, in the initial pass. Only expand the relevant schema in the metadata extraction pass.
-3. **Cap context:** Limit to the 10-15 most-used categories. If the LLM suggests "none of the above," let the user pick or create a category during review.
-4. **Measure token usage:** Log prompt tokens vs. completion tokens per call. Set alerts if prompt tokens exceed a threshold (e.g., 2000 tokens of category context).
+- **Create a dedicated `graphData` GraphQL query** that returns exactly the graph structure in a single round trip:
+
+```graphql
+query GraphData($workspaceId: ID!) {
+  graphData(workspaceId: $workspaceId) {
+    nodes {
+      id
+      type        # item | category | location
+      label       # name
+      categoryId  # null for non-items
+      locationId  # null for non-items
+      parentId    # null for non-items
+      tagIds      # for tag edges
+      connectionCount  # precomputed for node sizing
+    }
+    edges {
+      source
+      target
+      type        # category | location | parent | tag
+    }
+  }
+}
+```
+
+- **Implement a purpose-built repository function** (following the existing repo pattern in `src/repo/`) that joins items + categories + locations + tag_instances in a single SQL query, returning only the fields the graph needs.
+- **Use a separate TanStack Query key** (e.g., `graphKeys.data(workspaceId)`) so graph data caching doesn't interfere with list/detail caching.
 
 **Warning signs:**
-- Prompt template is >3000 tokens before the image
-- LLM responses start including categories that don't match what's visually in the image (it's pattern-matching to your context, not the photo)
-- Extraction takes >15 seconds for a single image
-- Cost per extraction exceeds $0.10
+- Network tab shows 500KB+ payload for graph data
+- Graph page makes 3+ sequential GraphQL requests before rendering
+- Graph data hook reuses `ITEM_LIST_FIELDS` or `ITEM_DETAIL_FIELDS`
+- Initial graph load takes >2 seconds on a workspace with 500 items
 
 **Phase to address:**
-Phase 1 (Pipeline Foundation). Design the prompt architecture with context budget in mind from day one. The two-pass approach should be the default architecture, not an optimization added later.
+Phase 1 (Backend API). Design the graph-specific query as the FIRST backend task. The entire frontend graph component depends on having the right data shape.
 
 ---
 
-### Pitfall 3: LLM Output ↔ Domain Entity Resolution Gap
+### Pitfall 3: Memory Leaks from Uncleared Simulation and Canvas Contexts
 
 **What goes wrong:**
-The LLM returns `{ "category": "Electronics" }` but the workspace has a category named "Electronic Devices." The LLM returns `{ "location": "Kitchen shelf" }` but the workspace has "Kitchen" and "Shelf - Kitchen." There's no resolution layer between free-text LLM output and the actual entities in the database, causing either hard failures (no match → null) or silent wrong matches.
+Force simulation (`d3.forceSimulation`) runs an internal timer via `requestAnimationFrame`. Canvas/WebGL contexts hold GPU-allocated memory. When the user navigates away from the graph page (via TanStack Router) and the component unmounts, if the simulation isn't explicitly stopped and the canvas/WebGL context isn't released, the simulation continues running in the background consuming CPU, and the context stays allocated consuming memory. Each navigation to/from the graph page allocates a NEW simulation and canvas context without releasing the old ones. After several visits, the tab's memory climbs by 50-200MB and CPU usage accumulates from phantom simulations.
 
 **Why it happens:**
-Structured output schemas define the *shape* of data, not the *valid values*. Even when you provide valid category/location names in the prompt, the LLM may rephrase, abbreviate, or slightly modify them. This is especially true for user-created entity names which may be idiosyncratic ("Ben's garage workbench" vs. what the LLM returns: "Garage Workbench").
+TanStack Router keeps unmounted route components in a "deactivated" state for fast back-navigation (depending on configuration). Even without this, `d3.forceSimulation` uses `d3-timer` internally, which registers with the global animation frame loop — it doesn't automatically stop when the DOM element is removed. Developers test with a single page load and never observe the leak because it only manifests after multiple navigations.
 
 **How to avoid:**
-1. **Return IDs, not names:** In the prompt, provide entities as `{ id: "cat_123", name: "Electronics", description: "..." }` and instruct the LLM to return the `id`. LLMs are much better at copying an exact ID string than fuzzy-matching names.
-2. **Fuzzy resolution layer:** Even with IDs, add a backend resolution step that handles: (a) LLM returned a valid ID → use it, (b) LLM returned a name instead of ID → fuzzy match against workspace entities, (c) LLM returned something unknown → flag as "new category/location suggestion" for user review.
-3. **Allow "new" explicitly:** The schema should have an explicit `"category": { "existingId": "cat_123" } | { "suggested": "New Category Name" }` union type so the LLM can cleanly signal "this doesn't match anything you gave me."
-4. **Validate in backend, not the LLM:** Never trust the LLM matched correctly. Always resolve entity references server-side before presenting to the user.
+- **Always stop the simulation in the cleanup function of `useEffect`:**
+
+```typescript
+useEffect(() => {
+  const simulation = d3.forceSimulation(nodes)
+    .force('charge', d3.forceManyBody())
+    .force('link', d3.forceLink(edges));
+
+  return () => {
+    simulation.stop(); // CRITICAL: stops the d3-timer
+    simulation.on('tick', null); // Remove tick handler reference
+  };
+}, []);
+```
+
+- **For WebGL (if using react-force-graph-3d or Three.js):** Dispose the WebGL renderer explicitly:
+```typescript
+return () => {
+  renderer.dispose();
+  renderer.forceContextLoss(); // Release GPU memory
+};
+```
+
+- **Cancel any `requestAnimationFrame` IDs** stored in refs.
+- **If using react-force-graph:** Call the component's cleanup method or ensure the ref is nulled. Verify the library handles cleanup on unmount (react-force-graph-2d generally does, but test explicitly).
+- **Test the leak:** Open the graph page, navigate away, come back, repeat 10 times. Check Chrome's Task Manager for the tab's memory trend. It should stay flat, not climb.
 
 **Warning signs:**
-- Proposed items show "Unknown category" frequently
-- Users constantly change the LLM-suggested category during review
-- Backend throws validation errors when trying to create items from LLM output
-- Tests work with seed data but fail with real user-created categories
+- Tab memory grows by 20-50MB each time the user visits the graph page
+- CPU usage stays elevated even after leaving the graph page
+- Console warnings about "detached HTMLCanvasElement" in memory snapshots
+- Fan spins up after navigating to/from the graph multiple times
 
 **Phase to address:**
-Phase 1 (Pipeline Foundation). The entity resolution layer must be part of the initial pipeline design — it sits between LLM output parsing and review UI presentation.
+Phase 1 (Core graph component). Build the cleanup into the component from day one. Add a manual test case: "navigate to graph, navigate away, repeat 10x, check memory."
 
 ---
 
-### Pitfall 4: Single Atomic Pipeline Without Staged Failure Handling
+### Pitfall 4: Choosing SVG Rendering for a Dataset That Will Exceed 500 Nodes
 
 **What goes wrong:**
-The pipeline is implemented as one long async function: upload → validate → send to LLM → parse response → resolve entities → return results. Any failure at any step loses all progress. LLM API timeout after 20 seconds? Start over. JSON parse error on one item in a 5-item response? Lose all 5. Rate limit hit? User sees generic error.
+SVG renders each node and edge as a separate DOM element. At 500 nodes with 1500 edges, that's 2000+ DOM elements all participating in the browser's layout engine, CSS cascade, and hit testing. Performance degrades quadratically: 100 nodes is smooth, 500 is sluggish, 1000+ is unusable. Pan/zoom becomes jerky, hover events lag, and the page freezes during initial layout. This is especially bad because the project targets 100-10,000 nodes.
 
 **Why it happens:**
-It's the natural way to write it — a sequential async pipeline. The failure modes of LLM APIs are different from traditional APIs though: they're slow (5-30s), expensive (can't cheaply retry), rate-limited, and their output is probabilistic (same input may produce different quality output on retry).
+D3's default bindings (`d3-selection`) manipulate SVG/HTML DOM elements. Most d3-force tutorials use SVG. It's the path of least resistance — SVG is inspectable in DevTools, styleable with CSS, and familiar. Canvas requires a fundamentally different approach (imperative drawing, manual hit testing). Developers start with SVG for "simplicity," hit the wall at a few hundred nodes, and face a complete rewrite.
 
 **How to avoid:**
-1. **Pipeline state machine:** Model the pipeline as explicit stages with persisted state: `uploaded → processing → extracted → resolved → ready_for_review → accepted/rejected`. Store intermediate results at each stage.
-2. **Partial success handling:** If the LLM returns 5 items but entity resolution fails for 1, present the 4 good ones and flag the 1 for manual completion. Don't fail the whole batch.
-3. **Idempotent retry per stage:** If extraction fails, the user can retry just the LLM call without re-uploading. If resolution fails, retry resolution without re-calling the LLM.
-4. **Timeout strategy:** Set aggressive timeouts on LLM calls (30s max). If the call times out, store the pipeline state and let the user retry or continue waiting via polling.
+- **Use Canvas (2D) as the default renderer.** Canvas draws pixels to a bitmap — 10,000 elements cost the same as drawing 10,000 shapes in one paint operation. There's no DOM overhead.
+- **Use WebGL only if you need 50,000+ nodes** or 3D effects. WebGL adds GPU acceleration but much more complexity (shader programs, buffer management). For 10,000 2D nodes, Canvas is sufficient.
+- **Implement hit testing manually** with `canvas.getContext('2d').isPointInPath()` or spatial indexing (quadtree). d3-quadtree is built for this — it provides O(log n) nearest-neighbor lookup for click/hover detection on Canvas.
+- **react-force-graph-2d** uses Canvas internally and handles hit testing. If building raw d3-force, use Canvas from the start.
 
 **Warning signs:**
-- `try/catch` around the entire pipeline with a single error message
-- No database record exists between "image uploaded" and "items ready for review"
-- User has to re-upload the image after any failure
-- No way to see "in progress" pipelines
+- You're binding `d3.forceSimulation` output to `<circle>` or `<line>` SVG elements
+- Performance is fine with 50-test-node mock data but untested at 1000+
+- You're using CSS hover selectors on graph elements (only works with SVG/DOM)
 
 **Phase to address:**
-Phase 1 (Pipeline Foundation). The staged architecture must be the initial design. Retrofitting state management onto a monolithic pipeline is a rewrite.
+Phase 1 (Core graph component). Canvas vs SVG is a non-reversible architecture decision. Choose Canvas on day one.
 
 ---
 
-### Pitfall 5: Review UI That's Slower Than Manual Entry
+### Pitfall 5: Force Layout Instability — Chaotic Initial Render and Perpetual Motion
 
 **What goes wrong:**
-The review UI shows a list of proposed items with all fields. But editing a wrongly-categorized item requires: click edit → wait for category dropdown to load → scroll through categories → select → wait for metadata fields to refresh → fill in the new fields → save. This takes longer than just creating the item manually, making the entire ingestion pipeline net-negative for UX.
+Two related problems:
+1. **Chaotic initial render:** Force simulation starts with random initial positions. For the first 1-3 seconds, nodes fly around chaotically before settling into a stable layout. Users see an explosion of dots scattering and slowly coalescing. This looks broken, not deliberate.
+2. **Perpetual motion:** If `alphaDecay` is too low or `alphaMin` is too high, the simulation never fully settles — nodes keep drifting slightly, edges keep bouncing. This wastes CPU/battery and makes precise clicking difficult because targets move under the cursor.
 
 **Why it happens:**
-The review UI is built as "the creation form, but pre-filled." But the interaction pattern is fundamentally different: users are *triaging* (accept/reject/quick-fix), not *authoring*. A creation form optimized for authoring is wrong for triage. The user needs to glance, confirm, and move on — not navigate a full form for each item.
+d3-force uses a simulated annealing approach: `alpha` starts at 1.0 and decays toward `alphaMin` (default 0.001) by `alphaDecay` (default ~0.0228) per tick. The simulation "cools" over ~300 ticks (~5 seconds). During cooling, the layout is unstable. Developers either don't configure the cooling parameters, or they set `alphaDecay` too low ("I want smoother animation") which means the simulation runs for 30+ seconds before settling.
 
 **How to avoid:**
-1. **Card-based triage, not form-based editing:** Show each proposed item as a compact card with the photo crop, name, category, and key metadata visible at a glance. Accept/reject are one-click actions on the card itself.
-2. **Inline quick-edit:** Clicking a field on the card makes it editable in-place. No modal, no page navigation.
-3. **Batch actions:** "Accept all," "Reject all," accept/reject by swiping or keyboard shortcuts.
-4. **Confidence indicators:** Show which fields the LLM was confident about vs. uncertain. Let users focus their editing energy on low-confidence fields.
-5. **Defer detail editing:** Accept the item with basic fields (name, category, location) and let users fill in metadata later through the normal item edit flow. Don't force complete metadata during review.
+- **Pre-compute or warm up the layout before rendering.** Run the simulation silently (without rendering) for N ticks, then show the result:
+```typescript
+const simulation = d3.forceSimulation(nodes)
+  .force('charge', d3.forceManyBody().strength(-50))
+  .force('link', d3.forceLink(edges).id(d => d.id))
+  .stop(); // Don't start the timer
+
+// Run 300 ticks synchronously (instant, no animation)
+for (let i = 0; i < 300; i++) simulation.tick();
+
+// NOW render the settled positions, then optionally restart for fine-tuning
+renderGraph(simulation.nodes());
+simulation.restart().alpha(0.1); // Gentle fine-tuning from near-settled state
+```
+- **Set appropriate cooling parameters:**
+  - `alphaDecay(0.02)` — settles in ~5 seconds (good default)
+  - `alphaMin(0.01)` — stops sooner than default, saves CPU
+  - `velocityDecay(0.4)` — reduces oscillation/bouncing
+- **Show a loading/settling indicator** during the first second, then crossfade to the graph.
+- **Freeze the simulation after settling.** Once `alpha < alphaMin`, call `simulation.stop()`. Only restart on user interaction (drag) or data change.
 
 **Warning signs:**
-- Review UI reuses the item creation form components unchanged
-- Takes >5 seconds to review and accept a correctly-extracted item
-- Users start skipping the pipeline and creating items manually
-- More than 3 clicks to accept a single proposed item
+- Graph page shows nodes exploding outward for 2-3 seconds on load
+- Nodes never stop moving completely — there's always slight drift
+- `alpha()` never reaches below 0.01 in your debugging logs
+- Laptop fan turns on when the graph page is left open idle
 
 **Phase to address:**
-Phase 2 (Review UI). This is the make-or-break UX phase. The pipeline is worthless if the review step is painful. Design it as a purpose-built triage interface, not a repurposed CRUD form.
+Phase 1 (Core graph component). Configure simulation parameters as part of initial implementation. Pre-computation can be added in the same phase.
 
 ---
 
-### Pitfall 6: Schema Hallucination From Overly Complex JSON Output
+### Pitfall 6: Click-vs-Drag Ambiguity Breaking Both Selection and Pan
 
 **What goes wrong:**
-The LLM output schema asks for too many fields, including fields the LLM can't reliably infer from a photo (serial numbers, purchase dates, warranty info, weight, exact dimensions). The LLM fills these fields with plausible-sounding but fabricated values. A hammer gets `serial_number: "HM-2847"` — completely hallucinated. Users learn to distrust all extracted data, undermining the pipeline's value.
+On a Canvas-rendered graph, clicking a node (to highlight it) and dragging the canvas (to pan) both start with `mousedown`. Dragging a node (to reposition it) ALSO starts with `mousedown` on a node. Without careful disambiguation:
+- Clicking a node triggers a drag start, causing the node to jerk
+- Short drags (small mouse movements during click) register as clicks
+- Double-click to navigate accidentally triggers two single-clicks first, causing flash-highlight then navigate
+- On mobile: tap vs pan vs pinch-to-zoom have the same ambiguity but worse (fat-finger, no hover)
 
 **Why it happens:**
-The metadata schema from the categories is comprehensive — designed for manual entry where the user has the item in hand and can read labels. Feeding the entire schema to the LLM implies "fill all of these" even when the prompt says "only fill what you can see." LLMs are instruction-following machines that strongly prefer to produce output for every requested field.
+Canvas doesn't have native event delegation like SVG/DOM. All events fire on the `<canvas>` element itself, and you must manually determine what was "clicked" via hit testing. The library or custom code must distinguish between: (a) click on node, (b) click on empty space, (c) drag to pan, (d) drag a node, (e) double-click to navigate. These share the same initial event (`mousedown`/`pointerdown`).
 
 **How to avoid:**
-1. **Classify metadata fields by visual extractability:** Maintain a per-field-type heuristic: `brand` → often visible on products, `color` → highly visual, `serial_number` → sometimes visible but often wrong, `purchase_date` → never visually extractable, `weight` → never visual. Only include visually-extractable fields in the LLM prompt.
-2. **Prefer omission over guessing:** Schema should use optional fields (`field?: string`) and the prompt should explicitly say "return null for any field you are not confident about from the image alone. Do NOT guess."
-3. **Mark LLM-sourced values:** When presenting in the review UI, visually distinguish LLM-extracted values from empty fields. Don't present hallucinated values with the same confidence as genuine extractions.
-4. **Post-extraction confidence filtering:** If the LLM provides confidence scores (request them in the schema), filter out low-confidence values before presenting to the user.
+- **Use distance and time thresholds to distinguish click from drag:**
+```typescript
+const CLICK_THRESHOLD_PX = 5;
+const CLICK_THRESHOLD_MS = 200;
+let startPos: {x: number, y: number} | null = null;
+let startTime = 0;
+
+onPointerDown(e) {
+  startPos = { x: e.clientX, y: e.clientY };
+  startTime = Date.now();
+}
+
+onPointerUp(e) {
+  const distance = Math.hypot(e.clientX - startPos!.x, e.clientY - startPos!.y);
+  const duration = Date.now() - startTime;
+  if (distance < CLICK_THRESHOLD_PX && duration < CLICK_THRESHOLD_MS) {
+    handleClick(e); // True click
+  }
+}
+```
+- **Use a double-click delay** with `setTimeout` to distinguish single-click (highlight) from double-click (navigate). Wait ~300ms after single-click before committing to highlight. If a second click comes, cancel the highlight and navigate instead.
+- **react-force-graph-2d handles this** with `onNodeClick`, `onNodeDragStart`, `onNodeDragEnd` callbacks that already disambiguate. Use the library's built-in event handling rather than layering your own.
+- **On touch:** Use `pointerdown`/`pointermove`/`pointerup` (Pointer Events API) which unifies mouse and touch. Set `touch-action: none` on the canvas to prevent browser scroll/zoom from competing.
 
 **Warning signs:**
-- LLM response fills 100% of metadata fields (it should be ~30-50% for most photos)
-- Values include specific numbers for things not visible in photos (serial numbers, model numbers from angle where label isn't visible)
-- Users report "the AI made stuff up" during review
+- Users report "I can't click nodes, they always drag"
+- Double-clicking sometimes highlights then navigates, sometimes only highlights
+- Mobile users can't interact at all — touch events scroll the page instead
+- Graph panning is triggered by tiny mouse movements during intended clicks
 
 **Phase to address:**
-Phase 1 (Pipeline Foundation) for schema design. Phase 2 (Review UI) for confidence indicators and "AI-suggested" visual treatment.
+Phase 2 (Interaction layer). Build on top of the core rendering from Phase 1. If using react-force-graph-2d, most of this is handled, but test on touch devices explicitly.
 
 ---
 
-### Pitfall 7: Ambiguous Segmentation Granularity
+### Pitfall 7: Soft-Deleted Entities Appearing as Ghost Nodes
 
 **What goes wrong:**
-User photographs a toolbox with tools inside. Is this 1 item (toolbox) or 1 parent + N children? A bookshelf with books — 1 item or 20? A bag of mixed screws — 1 item or separate items per screw type? The pipeline has no way to know what granularity the user wants, so it guesses wrong ~50% of the time.
+The graph shows nodes for soft-deleted items, categories, or locations. This manifests in two ways:
+1. **Direct inclusion:** The graph query doesn't filter `WHERE deleted = false`, so deleted entities appear as nodes.
+2. **Dangling references:** An item references a soft-deleted category or location. The item's `categoryId` still points to the deleted entity. The graph shows an edge to a node that shouldn't exist, or worse, shows an edge to nowhere (the category node is filtered but the item's `categoryId` FK still exists).
+
+This is specific to Itemize's soft-deletion pattern. All three entity types (`items`, `categories`, `locations`) have `deleted` boolean columns. The existing repo functions (e.g., `findItemsByWorkspaceId`) already filter `deleted = false`, but a new graph-specific query might not replicate this filtering.
 
 **Why it happens:**
-Item granularity is a *user intent* problem, not a *computer vision* problem. The same photo of a desk with a monitor, keyboard, and mouse could be: (a) 3 separate items, (b) 1 "desk setup" item, or (c) 1 parent "desk" with 3 children. There is no objectively correct answer — it depends on how the user wants to organize their inventory.
+- New graph queries are written directly with Drizzle instead of going through the existing repo layer that has soft-delete filtering baked in.
+- Edges are derived from FK columns (`categoryId`, `locationId`, `parentId`) which don't get nullified on soft-delete — only the referenced entity's `deleted` flag changes.
+- Developers test with clean data (no deletions) and never see the issue until production.
 
 **How to avoid:**
-1. **Default to moderate granularity with parent-child:** Identify distinct visible objects as separate items. If containment is obvious (items in a box, items on a shelf), create a one-level parent-child relationship. This is the PROJECT.md spec.
-2. **Let the review UI handle merging/splitting:** The review UI should support: (a) merge two proposed items into one, (b) split one proposed item's description into separate items, (c) change parent-child relationships. This gives users control without requiring the LLM to read their mind.
-3. **Prompt for intent (optional):** Before processing, optionally ask "What am I looking at?" with presets: "Individual items," "Items in a container," "A single item from multiple angles." This primes the LLM's extraction strategy.
-4. **Don't over-segment:** Err on the side of fewer, higher-quality items. Users can always add more items manually; fixing 15 wrong items is worse than adding 3 missing ones.
+- **Always filter `deleted = false`** in the graph data query. Follow the existing repo pattern — look at how `findItemsByWorkspaceId` does it:
+```typescript
+// Follow existing pattern: always filter deleted
+const graphItems = await db.select({
+  id: items.id,
+  name: items.name,
+  categoryId: items.categoryId,
+  locationId: items.locationId,
+  parentId: items.parentId,
+})
+.from(items)
+.where(and(
+  eq(items.workspaceId, workspaceId),
+  eq(items.deleted, false),  // CRITICAL
+));
+```
+- **Validate edges against the node set.** After fetching nodes, only include edges where BOTH source and target exist in the filtered node set. An item pointing to a deleted category should NOT produce an edge:
+```typescript
+const nodeIds = new Set(nodes.map(n => n.id));
+const validEdges = rawEdges.filter(e => nodeIds.has(e.source) && nodeIds.has(e.target));
+```
+- **Add a test case:** Create an item, soft-delete its category, fetch graph data, verify the category node is absent AND the item→category edge is absent.
 
 **Warning signs:**
-- Users frequently merge multiple proposed items during review
-- Users frequently reject items that are "parts" of a single object (e.g., "Monitor stand" as a separate item from "Monitor")
-- Parent-child relationships are assigned inconsistently
+- Graph shows nodes that don't appear in the regular item/category/location lists
+- Clicking a graph node navigates to a 404 or "deleted entity" page
+- Node count in graph doesn't match counts on the dashboard
+- Edges pointing to invisible/missing nodes
 
 **Phase to address:**
-Phase 1 (Prompt Design) for the default extraction strategy. Phase 2 (Review UI) for merge/split capabilities.
+Phase 1 (Backend graph query). Bake soft-delete filtering and edge validation into the graph data resolver from the start.
 
 ---
+
+### Pitfall 8: Graph Data Stale After CRUD Operations on Other Pages
+
+**What goes wrong:**
+User opens the graph page, views the graph, navigates to items list, creates a new item with a category and location, navigates back to graph — the new item isn't there. Or: deletes an item, goes back to graph, the deleted item is still a node. TanStack Query caches the graph data from the first fetch and serves it on subsequent visits. The existing `invalidationRegistry` doesn't know about `graphKeys` because graph data is new, so mutations on items/categories/locations don't invalidate the graph cache.
+
+**Why it happens:**
+Itemize has a well-structured invalidation registry (`src/lib/invalidation-registry.ts`) with mutation types like `createItem`, `deleteItem`, `createCategory`, etc. Each mutation type specifies which query keys to invalidate. But `graphKeys` don't exist yet, and adding a new query type without wiring it into every relevant mutation is easy to forget. There are 20+ mutation types that could affect graph data.
+
+**How to avoid:**
+- **Add `graphKeys` to the query key factory:**
+```typescript
+export const graphKeys = {
+  all: () => ['graph'] as const,
+  data: (workspaceId: string) => ['graph', 'data', workspaceId] as const,
+};
+```
+- **Add graph invalidation to the invalidation registry** for ALL entity mutations. Since the graph shows all entity types, almost every mutation affects it:
+```typescript
+// In invalidation-registry.ts, add to each entity mutation:
+createItem: (queryClient, data, variables) => {
+  // ...existing invalidations...
+  queryClient.invalidateQueries({ queryKey: graphKeys.all() });
+},
+// Same for updateItem, deleteItem, createCategory, etc.
+```
+- **Consider `staleTime` for graph data** instead of aggressive invalidation. Graph data can tolerate being 30-60 seconds stale — it's a visualization, not a real-time dashboard. Set `staleTime: 60_000` on the graph query so TanStack Query only refetches on window focus or explicit invalidation, not on every mount.
+- **Alternatively, use a broad invalidation approach:** Instead of wiring every mutation, invalidate `graphKeys.all()` whenever ANY entity list is invalidated (items, categories, locations, tags). This is coarser but ensures coverage.
+
+**Warning signs:**
+- Graph doesn't update after CRUD operations until full page refresh
+- Adding an item on the items page doesn't show in the graph immediately
+- Tests pass for individual CRUD but graph data is stale in integration tests
+
+**Phase to address:**
+Phase 1 (Frontend data layer). Wire up invalidation when creating the graph data hook, not as an afterthought.
 
 ## Technical Debt Patterns
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| Hardcoded LLM provider (e.g., direct OpenAI SDK usage everywhere) | Faster initial development | Locked into one provider; can't switch when pricing changes or better models emerge; vision model quality varies significantly between providers | Never — wrap in a provider abstraction from day one (even a thin one) |
-| Storing images as base64 in the database | No file storage infrastructure needed | Database bloat, slow queries, can't serve images via CDN, backups become huge | Never — use filesystem or S3-compatible storage |
-| Inline prompt strings in pipeline code | Easy to see the full prompt | Impossible to A/B test prompts, no version history, prompt changes require code deploys | Only in initial prototype; extract to versioned prompt templates before production |
-| Synchronous pipeline (request waits for LLM response) | Simple request/response flow | Blocks HTTP connection for 5-30s, nginx/Fastify timeouts, bad UX, can't retry individual stages | Acceptable for v1 if paired with appropriate timeout config; plan async from architecture |
-| No token/cost tracking | Less infrastructure | Surprise API bills, can't optimize prompts by cost, no budget alerts | Never — log tokens per request from day one, even to just a log file |
+| Reusing existing `items`/`categories`/`locations` queries for graph data | No new backend code, works immediately | 3-10x over-fetching, 3 round trips instead of 1, poor performance at scale | Never — the data shape mismatch is fundamental. Build the dedicated query from the start. |
+| Using SVG rendering with d3-selection for "simpler" initial implementation | Easier debugging, CSS styling, familiar pattern | Complete rewrite needed at 500+ nodes, performance cliff is sudden | Only if the workspace will NEVER exceed 200 items — unlikely given Itemize's purpose |
+| Putting graph filter state (toggles, search) in URL search params | Shareable/bookmarkable graph views | URL updates trigger TanStack Router re-renders which can reset graph viewport/simulation | Acceptable IF graph component is isolated behind `React.memo` and simulation state is in refs, not React state |
+| Skipping the dedicated graph data resolver and computing edges client-side | No backend changes needed | Client must fetch all entities with relationships, compute edges in JS, blocks rendering while processing | Never at scale — server-side edge computation is trivial SQL and eliminates client-side work |
+| Using `setTimeout` for double-click detection instead of proper pointer event handling | Quick implementation | Adds 300ms delay to all single-clicks, making the UI feel sluggish | Only for prototype. Replace with proper gesture detection before shipping. |
 
 ## Integration Gotchas
 
+Specific to integrating graph visualization into Itemize's existing architecture.
+
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| Vision LLM API (OpenAI/Anthropic/Google) | Sending full-resolution phone photos (3-12MB, 4000x3000px) as base64. Wastes tokens (vision models bill by image token count which scales with resolution), slows requests, may hit payload limits. | Resize images to 1024-2048px on the long edge before sending. Most vision models internally resize anyway; you're paying for tokens that get discarded. Keep original for storage, send downsized for extraction. |
-| Vision LLM API | Assuming `response_format: { type: "json_schema" }` guarantees valid output. Structured output modes still occasionally produce malformed JSON, especially with complex nested schemas or when the model is uncertain. | Always validate with Zod on the backend. Have a fallback: if structured parsing fails, try to extract JSON from the raw text response (models sometimes wrap JSON in markdown code blocks even in JSON mode). |
-| `@fastify/multipart` | Using default stream mode and trying to process the image while it's still uploading, leading to partial reads or race conditions with LLM calls. | Fully receive and save the file first (use `await file.toBuffer()` or save to disk), then process. Set `limits: { fileSize }` to reject oversized uploads early. |
-| nginx gateway | Forgetting that `client_max_body_size 100M` is already set (it is in this project) but not considering `proxy_read_timeout` — default 60s may not be enough if the pipeline takes 20-30s and there's network overhead. | Set `proxy_read_timeout 120s` on the ingestion endpoint. Or better: make the pipeline async (POST returns a job ID, client polls for results). |
-| Image EXIF data | Not handling EXIF orientation. Phone photos often have orientation stored in EXIF metadata, not in actual pixel rotation. The image displays correctly in a browser (which reads EXIF) but looks rotated when sent to the LLM via raw bytes/base64. | Use sharp or similar to auto-orient images based on EXIF before processing. `sharp(buffer).rotate()` (with no arguments) applies EXIF orientation. |
-| LLM structured output | Defining schema with `enum` values for category names / location names. If the LLM can't match, it's forced to pick the closest enum value, silently misclassifying. | Use `string` type with a description listing valid options and a "none of the above" instruction. Or use the ID-based approach from Pitfall 3. |
+| TanStack Router file-based routing | Creating the graph route as a heavy component that bundles the graph library in the main chunk | Use `route.lazy()` / lazy route loading. Graph libraries (d3-force, react-force-graph) are 100-300KB — they should only load when the user navigates to the graph page. Put the graph component in a `_app/_layout/graph.lazy.tsx` file. |
+| TanStack Query + graph data | Using `suspense: true` on graph query, showing fallback for every refetch | Use `useQuery` (not `useSuspenseQuery`) for graph data. Show the previous graph during background refetches with `placeholderData: keepPreviousData`. A blank screen on every refetch is jarring for a visualization. |
+| DataLoader batch loading | Creating a new batch loader for graph data | Don't use DataLoaders for graph data. DataLoaders solve N+1 in nested GraphQL field resolution. Graph data should be a SINGLE flat query that returns all nodes/edges in one response — no nesting, no per-field resolution. A single Drizzle query with joins is more efficient than DataLoader batching. |
+| Existing `graphql-request` client | Making multiple sequential requests for graph data | Use a single `graphData(workspaceId)` query. If graph needs data from multiple entity types, solve it server-side in the resolver, not client-side with multiple `graphqlClient.request()` calls. |
+| Workspace scoping (multi-tenancy) | Forgetting `workspaceId` filter in graph query | The graph resolver MUST accept and enforce `workspaceId`. Follow the same pattern as `findItemsByWorkspaceId` — workspace scoping is a security boundary, not just a filter. Test: user A should NOT see user B's graph data even if they share a GraphQL endpoint. |
+| Canvas element in responsive layout | Fixed canvas dimensions that don't adapt to container resize | Use `ResizeObserver` on the canvas container. When the sidebar collapses or window resizes, update `canvas.width` and `canvas.height` to match. Fixed dimensions cause blurry rendering (if too small) or wasted GPU memory (if too large). react-force-graph handles this if you pass `width`/`height` props reactively. |
+| Existing sidebar navigation | Adding graph route but not updating sidebar/breadcrumb components | Add the graph link to the existing sidebar nav component alongside Dashboard, Items, Categories, Locations, Tags. Follow the existing routing pattern in `_app/_layout/route.tsx`. |
 
 ## Performance Traps
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Processing full-resolution images through the entire pipeline | Each LLM call takes 10-20s instead of 3-8s; token costs 3-5x higher than necessary | Resize to 1024-2048px before LLM call; store original separately | Immediately — every request is slow from day one |
-| Sequential LLM calls for multi-item extraction | Two-pass extraction (identify → extract metadata) runs serially: 5s + 5s per item × N items. A 5-item photo takes 55s. | After pass 1 (identify items), run pass 2 calls in parallel with `Promise.all()`. Each item's metadata extraction is independent. | At ≥3 items per photo |
-| Loading all workspace categories + metadata + locations for every pipeline run | Database query fetches entire category tree with all metadata definitions and select options, even for extraction where most categories won't match | Cache workspace entity data with short TTL (categories/locations change infrequently). Fetch only names for pass 1; fetch full schema for matched categories only in pass 2. | At >50 categories or >20 locations per workspace |
-| Storing image crops/thumbnails synchronously during pipeline processing | User waits for image cropping + storage in addition to LLM extraction | Generate crops asynchronously after user accepts items during review. Only show the original image (with highlight regions) during review. | Immediately — adds 1-3s per item to pipeline time |
-| Not streaming LLM responses | User stares at a loading spinner for 10-30 seconds with no feedback | If using a two-pass architecture, stream partial results: show item names as pass 1 completes, then populate metadata fields as pass 2 completes for each item. Even without streaming, use SSE or polling to show incremental progress. | Immediately — perceived performance is as important as actual performance |
+| Recomputing force layout on every filter toggle | Toggling Categories on/off restarts simulation from scratch — nodes fly around then resettle | Maintain stable positions for persistent nodes. When toggling category nodes: hide/show them but keep their positions in the simulation data. Only run layout for truly new nodes. | Noticeable at 200+ nodes — toggle lag of 2-5 seconds |
+| Fetching full entity payloads for graph | Network transfer dominates load time. 5000 items × 2KB each = 10MB response. | Dedicated graph query returning only `id`, `name`, `type`, `connectionCount`, edge references (~50 bytes/node). Target: 5000 nodes < 500KB. | Noticeable at 1000+ nodes on slow connections (3G/4G) |
+| Running force simulation on main thread with 5000+ nodes | Frame drops during simulation settlement. UI freezes. Input events delayed. | For <5000 nodes: use `d3-force` on main thread with pre-computed layout (300 ticks synchronously before first render). For 5000+: consider Web Worker for simulation (d3-force is pure computation, no DOM needed). react-force-graph supports `d3AlphaDecay` and `warmupTicks` props. | 5000+ nodes on mid-range hardware |
+| Re-creating entire graph on data change (TanStack Query refetch) | Every invalidation causes graph to rebuild from scratch — simulation restarts, viewport resets, selection lost | Diff incoming data against current graph. Only add/remove changed nodes. Preserve simulation positions for unchanged nodes. Use TanStack Query's `structuralSharing` (enabled by default) to detect when data hasn't actually changed. | Noticeable with frequent mutations or refocusing the browser tab |
+| Drawing every edge as a visible line | At 5000 items × ~3 edges each = 15,000 edges. Even on Canvas, drawing 15,000 lines per frame at 60fps is expensive. | Draw edges only for highlighted/selected nodes and their neighbors. Or reduce edge opacity to near-transparent for non-highlighted edges and batch-draw them as a single path. | 10,000+ edges visible simultaneously |
+| No node-count-based degradation strategy | Workspace grows from 100 to 10,000 items. Graph that worked fine at launch now freezes. | Implement tiered rendering: <500 nodes → full animation + all edges visible; 500-2000 → pre-computed layout + edges on hover only; 2000+ → clustered view or paginated sampling. Show node count and warn users when approaching limits. | 2000+ nodes without degradation |
 
 ## Security Mistakes
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| Not validating image content type server-side | Users (or attackers) upload non-image files (PDFs, executables, HTML with embedded scripts) that get stored and potentially served back. Path traversal via crafted filenames. | Validate MIME type via magic bytes (not just `Content-Type` header which is client-controlled). Use `file-type` npm package or `sharp` (which will throw on non-images). Sanitize filenames — generate UUIDs for stored files, never use original filenames in paths. |
-| Sending user images to third-party LLM APIs without clear disclosure | Privacy violation. Users photographing personal possessions may not expect images to be sent to OpenAI/Anthropic/Google servers. Especially sensitive if photos contain personally identifying information (documents, labels with addresses). | Clearly disclose in the UI: "Your image will be processed by [Provider]'s AI service." Consider a first-time consent flow. Log which images were sent to which provider for compliance. Check provider data retention policies. |
-| No workspace scoping on image access | Images from one workspace accessible if you know/guess the URL. The existing items table has workspace scoping but the image storage layer may not. | Serve images through an authenticated endpoint that checks workspace membership, not directly from a public static file path. Or use signed URLs with short expiry. |
-| LLM prompt injection via image content | Adversarial images or images containing text that instructs the LLM to ignore its system prompt and return different data. Low risk for a personal inventory app but worth awareness. | Don't expose raw LLM output to other users. Validate LLM output against the expected schema strictly. The review-before-creation pattern already mitigates this — users see and approve everything. |
+| Graph query bypasses workspace authorization | User could see another workspace's items/categories/locations in the graph by manipulating the `workspaceId` variable | The graph resolver must verify the authenticated user is a member of the requested workspace, same as existing queries. Follow the pattern in existing resolvers that check `context.auth.workspaceId` or validate membership. |
+| Returning sensitive fields in graph data | Graph data payload includes fields like `rfidTag`, user emails, or full descriptions that are visible in network inspector | Graph query should return ONLY visualization-relevant fields: `id`, `name`, `type`, `connectionCount`. No metadata values, no descriptions, no user data. |
+| Client-side workspace filtering instead of server-side | All workspaces' data fetched, client filters by workspaceId | Always enforce workspace scoping in the SQL WHERE clause, never trust client-side filtering |
 
 ## UX Pitfalls
 
 | Pitfall | User Impact | Better Approach |
 |---------|-------------|-----------------|
-| Loading spinner with no progress indication during 10-30s pipeline processing | Users think it's broken, refresh the page (losing the upload), or abandon the feature | Show staged progress: "Uploading image..." → "Analyzing photo..." → "Identifying items..." → "Extracting details..." Even if stages are approximate, perceived progress dramatically improves tolerance for wait times. |
-| All-or-nothing acceptance (must review every item before any are created) | User identifies 5 items, 4 are perfect, 1 needs editing. Forced to deal with the problem item before getting the 4 good ones saved. | Allow per-item accept/reject. Accepted items can be created immediately. Remaining items stay in review. Let users "skip" items to come back to later. |
-| No way to retry a single failed item | If extraction is clearly wrong for one item (e.g., LLM thought a plant was a lamp), user must reject it and manually create it. No option to say "try again for just this one." | Allow re-extraction for individual items, potentially with user-provided hints ("this is a succulent plant, not a lamp"). |
-| Losing the review state on page navigation | User starts reviewing 5 items, navigates away to check something (e.g., what categories exist), comes back — review state is gone, pipeline must re-run. | Persist pipeline results to the database (see Pitfall 4 — pipeline state). Review state survives page refreshes and navigation. Show an indicator when pending reviews exist (badge on nav item). |
-| Photo capture UX that's worse than the native camera app | Custom in-browser camera interface with poor focus, no flash control, delayed shutter. | Use `<input type="file" accept="image/*" capture="environment">` which opens the native camera app on mobile. Don't build a custom camera UI. For desktop, simple file picker is fine. |
+| No loading state during simulation settlement | User sees a chaotic explosion of dots for 2-3 seconds, thinks the page is broken | Show a subtle spinner/skeleton while pre-computing layout (300 ticks), then render the settled graph with a fade-in transition |
+| Highlighting state not visually obvious | User clicks a node but can't tell what's highlighted because color change is too subtle against the existing color-coding | Use three visual signals simultaneously: (1) increase selected node size by 50%, (2) dim all non-connected nodes to 30% opacity, (3) thicken edges to connected neighbors. Don't rely on color alone — nodes are already color-coded by type. |
+| Double-click navigation without confirmation | User accidentally double-clicks while trying to click, gets navigated away from graph, loses their viewport position and any exploration state | Show a tooltip/popover on single-click with entity name + "View details" button. Reserve double-click for navigation but also provide the click-to-tooltip path. When navigating back, restore graph viewport state from session storage. |
+| Category/Location toggles cause graph to jump | Toggling categories on/off re-runs the layout, causing all nodes to shift position — the user's mental map of where things are is destroyed | When hiding nodes, fade them out and maintain their force contribution (but invisible). When showing, fade them in at their previously-computed positions. The remaining nodes shouldn't move when others are toggled. |
+| No empty state for new workspaces | User with 0-2 items sees a nearly empty canvas with one or two lonely dots | Show an encouraging empty state: "Your inventory graph will grow as you add items. Start by adding a few items!" with a link to the add-item page. Below ~10 nodes, show a simpler list/grid view instead of a graph. |
+| Touch targets too small on mobile | Nodes rendered at same pixel size on mobile as desktop — 8px circle is nearly impossible to tap on a phone | Scale minimum node size based on device: minimum 44×44 CSS pixels on touch devices (WCAG 2.5.5). Use `window.matchMedia('(pointer: coarse)')` to detect touch. Increase tap target with invisible hit area larger than visual node. |
 
 ## "Looks Done But Isn't" Checklist
 
-- [ ] **Image pipeline:** Handles EXIF orientation — test with photos from iOS and Android (they encode orientation differently)
-- [ ] **Structured output:** Handles LLM returning fewer items than actually in the photo — validate with cluttered/busy test photos, not just clean product shots
-- [ ] **Structured output:** Handles LLM returning *more* items than the user intended (over-segmentation) — review UI supports easy rejection/merging
-- [ ] **Category matching:** Works with user-created categories that have unusual names, not just seed data categories
-- [ ] **Metadata extraction:** Gracefully handles categories with metadata types the LLM can't fill from photos (date, user, json) — these should be null/empty, not hallucinated
-- [ ] **Entity resolution:** Works when the workspace has 0 categories and 0 locations (brand new workspace) — pipeline should still function, treating everything as "suggested new"
-- [ ] **Error recovery:** User can recover from every failure mode without re-uploading the image
-- [ ] **Workspace scoping:** Pipeline results are scoped to the correct workspace — test with a user who has multiple workspaces
-- [ ] **Image storage:** Cleanup runs for images from rejected/abandoned pipeline runs — check after 1 week of usage that orphaned images aren't accumulating
-- [ ] **Cost tracking:** Token usage and cost per pipeline run is logged — verify you know your per-extraction cost before going live
-- [ ] **Mobile upload:** Works from mobile browsers with camera capture — test on actual iOS Safari and Android Chrome, not just desktop
+Things that appear complete but are missing critical pieces.
+
+- [ ] **Graph renders nodes:** Often missing edge rendering — nodes show but no lines between them. Verify edges are drawn and visible.
+- [ ] **Click to highlight works:** Often missing "click empty space to deselect." Verify users can clear selection.
+- [ ] **Node toggle works:** Often missing edge cleanup when category/location nodes are hidden. Verify edges connected to hidden nodes are also hidden.
+- [ ] **Graph looks good at 50 test nodes:** Often missing performance at 1000+. Load test with 1000-5000 nodes BEFORE calling the graph "done."
+- [ ] **Force layout settles nicely:** Often missing the INITIAL chaotic phase. Verify what the FIRST render looks like (the explosion), not just the settled state.
+- [ ] **Navigation works (double-click):** Often missing viewport state restoration on back-navigation. Verify: graph → detail → back → graph is in same viewport position.
+- [ ] **Responsive width works:** Often missing canvas DPI scaling on high-DPI screens. Verify the graph isn't blurry on Retina/HiDPI displays (canvas must be sized at `devicePixelRatio` × CSS pixels).
+- [ ] **Workspace scoping works:** Often missing cross-workspace isolation test. Verify: switch workspace → graph shows ONLY the new workspace's data, not cached data from previous workspace.
+- [ ] **Cache invalidation works:** Often missing the mutation→graph staleness chain. Verify: create item in items page → navigate to graph → new item appears WITHOUT manual refresh.
+- [ ] **Cleanup works on unmount:** Often missing memory leak on navigation. Verify: navigate to graph 10 times in Chrome DevTools → memory doesn't climb.
 
 ## Recovery Strategies
 
+When pitfalls occur despite prevention, how to recover.
+
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| Over-engineered segmentation (Pitfall 1) | MEDIUM | Remove segmentation service. Restructure pipeline to LLM-only. Segmentation-dependent code (crop coordinates, segment storage) needs rework. ~1-2 weeks. |
-| Context explosion in prompts (Pitfall 2) | LOW | Restructure prompts to two-pass. Backend change only, no UI changes. ~2-3 days. |
-| Missing entity resolution layer (Pitfall 3) | MEDIUM | Add fuzzy matching service + schema changes for "existing vs. suggested" in LLM output. Review UI needs update to show resolution results. ~1 week. |
-| Monolithic pipeline without state (Pitfall 4) | HIGH | Requires new database table for pipeline state, splitting the pipeline function into stages, adding polling/SSE endpoint for status. Significant refactor. ~2 weeks. |
-| Review UI is a repurposed CRUD form (Pitfall 5) | HIGH | Complete UI rewrite of the review experience. Cannot be incrementally improved if the foundation is wrong. ~1-2 weeks. |
-| Schema hallucination (Pitfall 6) | LOW | Prompt engineering fix + add optional fields to schema. ~1-2 days of prompt iteration. |
-| Ambiguous granularity (Pitfall 7) | LOW-MEDIUM | Add merge/split to review UI. Prompt adjustments. UI is ~3-5 days; prompt is ~1 day. |
+| SVG rendering chosen, hits performance wall at 500 nodes | HIGH | Near-complete rewrite of rendering layer. Salvage: data fetching, simulation config, event handling logic. Replace: all rendering code, hit testing. Budget 3-5 days. |
+| Simulation state in React state | HIGH | Restructure component to use refs for simulation, canvas for rendering. Every component that reads graph positions must change. Budget 2-3 days. |
+| Memory leak from uncleared simulation | LOW | Add `simulation.stop()` and context cleanup to `useEffect` return. One-line fix per leak source. Budget 1-2 hours. |
+| Over-fetching graph data | MEDIUM | Create dedicated graph query (backend resolver + frontend hook). Existing entity queries stay unchanged. Budget 1-2 days. |
+| Stale graph data after mutations | LOW | Add `graphKeys.all()` to invalidation registry entries. Mechanical change to `invalidation-registry.ts`. Budget 1-2 hours. |
+| Ghost nodes from soft-deleted entities | LOW | Add `deleted = false` filter to graph query, add edge validation. Budget 1-2 hours. |
+| Click/drag ambiguity | MEDIUM | Implement proper pointer event handling with distance/time thresholds. May need to replace event handlers across the component. Budget 1 day. |
+| Force layout instability (chaotic initial render) | LOW | Add pre-computation loop (300 ticks synchronously before render). Budget 2-4 hours. |
 
 ## Pitfall-to-Phase Mapping
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| Over-engineered segmentation | Phase 1 — Pipeline Foundation | Verify: first working pipeline uses LLM-only, no separate segmentation model |
-| Context explosion | Phase 1 — Prompt Design | Verify: prompt tokens logged per call; category context is summarized, not dumped |
-| Entity resolution gap | Phase 1 — Pipeline Foundation | Verify: resolution layer exists between LLM output and review presentation; test with mismatched names |
-| No staged failure handling | Phase 1 — Pipeline Architecture | Verify: pipeline state persisted to DB; can resume after failure at any stage |
-| Review UI worse than manual | Phase 2 — Review UI | Verify: time-to-accept a correctly-extracted item is <3 seconds; user test with 5+ items |
-| Schema hallucination | Phase 1 — Prompt Design | Verify: LLM returns null for non-visual fields; metadata fill rate is 30-60%, not 100% |
-| Ambiguous granularity | Phase 1 — Prompt Design, Phase 2 — Review UI | Verify: prompt has clear granularity instruction; review UI supports reject/merge |
-| Hardcoded LLM provider | Phase 1 — Pipeline Foundation | Verify: LLM calls go through an abstraction layer; switching provider requires changing one config, not pipeline code |
-| Base64 DB storage | Phase 1 — Image Storage | Verify: images stored on filesystem/object storage; DB stores only path references |
-| No cost tracking | Phase 1 — Pipeline Foundation | Verify: token usage logged for every LLM call; can query total cost per time period |
-| EXIF orientation | Phase 1 — Image Processing | Verify: test photos from iOS and Android display correctly after processing |
-| Image type validation | Phase 1 — Upload Endpoint | Verify: non-image files rejected with appropriate error; filenames sanitized |
-| Privacy disclosure | Phase 2 — Review UI / Upload UI | Verify: user informed about third-party AI processing before first use |
-| Review state persistence | Phase 1 — Pipeline State, Phase 2 — Review UI | Verify: page refresh during review does not lose proposed items |
+| React re-render thrashing (P1) | Phase 1 — Core graph component | React DevTools profiler shows 0 re-renders during simulation ticks |
+| Over-fetching graph data (P2) | Phase 1 — Backend graph query | Network payload <500KB for 5000 nodes, single GraphQL request |
+| Memory leaks (P3) | Phase 1 — Core graph component | Navigate to/from graph 10x, memory delta <5MB in Chrome Task Manager |
+| SVG rendering at scale (P4) | Phase 1 — Core graph component | Graph uses `<canvas>`, not SVG `<circle>`/`<line>` elements |
+| Force layout instability (P5) | Phase 1 — Core graph component | First visible frame shows settled layout, no chaotic explosion |
+| Click/drag ambiguity (P6) | Phase 2 — Interaction layer | Touch device testing: tap selects node, pan doesn't trigger click |
+| Ghost nodes from soft-delete (P7) | Phase 1 — Backend graph query | Test case: soft-delete entity → not in graph data response |
+| Stale graph data (P8) | Phase 1 — Frontend data hook | Test case: create item → navigate to graph → item visible without refresh |
 
 ## Sources
 
-- Training data synthesis from extensive LLM pipeline engineering community (OpenAI forums, Anthropic docs, HuggingFace discussions) — MEDIUM confidence, patterns are well-established but specific version behaviors may vary
-- Direct codebase analysis of Itemize's existing architecture (DB schema, nginx config, Fastify setup) — HIGH confidence
-- Known behaviors of structured output modes across GPT-4o, Claude 3.5, Gemini 1.5 — MEDIUM confidence (model behavior evolves with updates)
-- Common patterns from production image-to-data pipelines (receipt scanning, product cataloging, document extraction domains) — HIGH confidence, mature domain
+- d3-force simulation mechanics: d3-force documentation (d3.forceSimulation, alpha, alphaDecay, alphaMin) — HIGH confidence (foundational library, stable API since d3 v4)
+- Canvas vs SVG performance characteristics: Widely documented in web performance literature; Canvas bypasses DOM for rendering — HIGH confidence
+- react-force-graph-2d internal architecture: Based on `force-graph` library which wraps `d3-force` + Canvas rendering — MEDIUM confidence (verified library exists, internal details from training data)
+- TanStack Query cache invalidation patterns: Verified from existing codebase `invalidation-registry.ts` and `query-keys.ts` — HIGH confidence
+- TanStack Router lazy loading: File-based routing with `.lazy.tsx` convention — HIGH confidence (used in existing codebase)
+- Pointer Events API for unified mouse/touch handling: W3C spec, widely supported — HIGH confidence
+- WCAG 2.5.5 touch target minimum (44×44px): W3C WCAG 2.1 specification — HIGH confidence
+- Drizzle ORM query patterns: Verified from existing `src/repo/` files in codebase — HIGH confidence
+- DataLoader batching mechanics: Verified from existing `src/loaders/index.ts` in codebase — HIGH confidence
+- d3-quadtree for spatial indexing / hit testing: d3 documentation — HIGH confidence
+- Web Worker offloading for computation: Web Workers API, applicable since d3-force is pure JS computation — MEDIUM confidence (approach is sound, implementation details need validation)
+- `ResizeObserver` for responsive canvas: MDN Web API, widely supported — HIGH confidence
+- Soft-deletion patterns: Verified from Itemize's schema (`deleted` boolean on items, categories, locations tables) — HIGH confidence
 
 ---
-*Pitfalls research for: Itemize image ingestion pipeline*
-*Researched: 2025-07-18*
+*Pitfalls research for: Graph visualization milestone (v1.1) — Itemize inventory app*
+*Researched: 2025-07-20*
