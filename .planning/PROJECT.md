@@ -1,12 +1,24 @@
-# Itemize — Image Ingestion Pipeline
+# Itemize
 
 ## What This Is
 
-Itemize is a personal inventory management app for tracking physical objects with metadata, categories, locations, and nested containment. This milestone adds an image ingestion pipeline: users photograph items (individually or in groups), and an LLM extracts structured inventory data — names, categories, metadata, locations, and parent-child relationships — for user review and one-click creation.
+Itemize is a personal inventory management app for tracking physical objects with metadata, categories, locations, and nested containment. Features include an AI-powered image ingestion pipeline (photo → LLM extraction → review → creation) and a graph visualizer for exploring connections across inventory data.
 
 ## Core Value
 
-A single photo turns into fully populated inventory entries — no manual data entry.
+Know what you own, where it is, and how it connects — with minimal effort.
+
+## Current Milestone: v1.1 Graph Visualizer
+
+**Goal:** Add a force-directed graph visualization page showing connections between items, categories, locations, and tags — making hidden patterns in inventory data visible.
+
+**Target features:**
+- Force-directed graph page (Obsidian-style) in sidebar navigation
+- Items as always-visible nodes; Categories and Locations as toggleable node types
+- Edges: Item→Category, Item→Location, Parent→Child, Item→Tags
+- Node size scales with connection count (highly connected = larger)
+- Color-coded by entity type
+- Click to highlight, double-click to navigate to entity detail
 
 ## Requirements
 
@@ -37,9 +49,17 @@ A single photo turns into fully populated inventory entries — no manual data e
 
 ### Active
 
-<!-- Requirements for next milestone -->
+<!-- Requirements for v1.1 Graph Visualizer -->
 
-(None yet — define with `/gsd-new-milestone`)
+- [ ] Graph visualization page accessible from sidebar navigation
+- [ ] Force-directed layout with organic clustering
+- [ ] Items, Categories, Locations as distinct node types
+- [ ] Toggle visibility of Category and Location nodes
+- [ ] Edges for Item→Category, Item→Location, Parent→Child, Item→Tags relationships
+- [ ] Node size scales with connection count
+- [ ] Color-coded nodes by entity type
+- [ ] Click to highlight node and connected edges/neighbors
+- [ ] Double-click to navigate to entity detail page
 
 ### Out of Scope
 
@@ -103,4 +123,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-06 after v1.0 milestone — Image Ingestion Pipeline shipped*
+*Last updated: 2026-04-06 after v1.1 milestone started — Graph Visualizer*
