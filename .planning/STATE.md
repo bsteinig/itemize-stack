@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Graph Visualizer
 status: unknown
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-04-10T06:01:04.990Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-04-10T06:07:39.321Z"
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -60,6 +60,7 @@ Plan: 2 of 2
 | Phase 04 P01 | 8min | 2 tasks | 9 files |
 | Phase 04 P03 | 4min | 3 tasks | 9 files |
 | Phase 05 P01 | 4min | 2 tasks | 2 files |
+| Phase 05 P02 | 3min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Delayed commit pattern: 5s setTimeout between optimistic state and mutation, undo cancels timer
 - [Phase 04]: shouldFilter=false on cmdk Command to preserve 'Create:' items during manual search filtering
 - [Phase 05]: 3 parallel Drizzle queries for graph data: Set-based ghost edge exclusion + Map-based bidirectional connectionCount
+- [Phase 05]: parent_child underscore in GraphQL enum — hyphens not allowed, follows existing like_new convention
+- [Phase 05]: Reuse workspaceIdParamSchema — no new Zod schema needed for graph resolver
 
 ### Pending Todos
 
@@ -126,6 +129,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-04-10T06:01:04.986Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-04-10T06:07:39.318Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
