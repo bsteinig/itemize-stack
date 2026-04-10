@@ -50,6 +50,7 @@ Know what you own, where it is, and how it connects — with minimal effort.
 ### Active
 
 <!-- Requirements for v1.1 Graph Visualizer -->
+<!-- Phase 05 complete: Backend Graph API — graphData query serves nodes/edges with auth, soft-delete filtering, connectionCount -->
 
 - [ ] Graph visualization page accessible from sidebar navigation
 - [ ] Force-directed layout with organic clustering
