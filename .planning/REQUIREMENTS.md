@@ -9,10 +9,10 @@ Requirements for graph visualization milestone. Each maps to roadmap phases.
 
 ### Graph API
 
-- [ ] **GAPI-01**: Backend serves graph data via dedicated GraphQL query returning nodes and edges in a single response
+- [x] **GAPI-01**: Backend serves graph data via dedicated GraphQL query returning nodes and edges in a single response
 - [ ] **GAPI-02**: Graph query enforces authentication and workspace membership
-- [ ] **GAPI-03**: Graph query filters out soft-deleted entities and validates edges against filtered node set
-- [ ] **GAPI-04**: Each node includes a precomputed total connection count
+- [x] **GAPI-03**: Graph query filters out soft-deleted entities and validates edges against filtered node set
+- [x] **GAPI-04**: Each node includes a precomputed total connection count
 
 ### Core Visualization
 
@@ -70,10 +70,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| GAPI-01 | Phase 05 | Pending |
+| GAPI-01 | Phase 05 | Complete |
 | GAPI-02 | Phase 05 | Pending |
-| GAPI-03 | Phase 05 | Pending |
-| GAPI-04 | Phase 05 | Pending |
+| GAPI-03 | Phase 05 | Complete |
+| GAPI-04 | Phase 05 | Complete |
 | GVIZ-01 | Phase 06 | Pending |
 | GVIZ-02 | Phase 06 | Pending |
 | GVIZ-03 | Phase 06 | Pending |

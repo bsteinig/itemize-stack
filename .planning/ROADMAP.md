@@ -41,7 +41,7 @@ See .planning/archive/ for v1.0 phase details.
 **Plans**: 2 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — Graph data repository (TDD): tests + getGraphData implementation
+- [x] 05-01-PLAN.md — Graph data repository (TDD): tests + getGraphData implementation
 - [ ] 05-02-PLAN.md — GraphQL schema types + resolver with auth enforcement
 
 ### Phase 06: Graph Page & Core Visualization
@@ -83,6 +83,6 @@ Phases execute in numeric order: 05 → 06 → 07
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 05. Backend Graph API | v1.1 | 0/? | Not started | - |
+| 05. Backend Graph API | v1.1 | 1/2 | In Progress|  |
 | 06. Graph Page & Core Visualization | v1.1 | 0/? | Not started | - |
 | 07. Graph Interaction & Controls | v1.1 | 0/? | Not started | - |
