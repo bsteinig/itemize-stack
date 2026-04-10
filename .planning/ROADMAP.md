@@ -38,11 +38,11 @@ See .planning/archive/ for v1.0 phase details.
   2. Unauthenticated requests are rejected; users cannot access graph data from workspaces they don't belong to
   3. Soft-deleted entities are excluded from nodes, and edges referencing deleted entities are excluded from edges
   4. Each node includes a `connectionCount` reflecting its total number of relationships
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 05-01: TBD
-- [ ] 05-02: TBD
+- [ ] 05-01-PLAN.md — Graph data repository (TDD): tests + getGraphData implementation
+- [ ] 05-02-PLAN.md — GraphQL schema types + resolver with auth enforcement
 
 ### Phase 06: Graph Page & Core Visualization
 **Goal**: User can view their inventory as a force-directed graph with organic clustering and visual differentiation
