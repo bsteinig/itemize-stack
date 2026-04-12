@@ -50,6 +50,7 @@ Know what you own, where it is, and how it connects — with minimal effort.
 ### Active
 
 <!-- Requirements for v1.1 Graph Visualizer -->
+<!-- Phase 06 complete: Graph Page & Core Visualization — force-directed graph with ForceGraph2D, dark canvas, color-coded nodes -->
 <!-- Phase 05 complete: Backend Graph API — graphData query serves nodes/edges with auth, soft-delete filtering, connectionCount -->
 
 - [ ] Graph visualization page accessible from sidebar navigation
