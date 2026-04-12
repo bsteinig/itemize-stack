@@ -57,7 +57,7 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — Data layer & navigation wiring (types, fragment, hook, query keys, invalidation, sidebar)
+- [x] 06-01-PLAN.md — Data layer & navigation wiring (types, fragment, hook, query keys, invalidation, sidebar)
 - [ ] 06-02-PLAN.md — Graph route & core visualization (ForceGraph2D, visual treatments, loading/empty states)
 
 ### Phase 07: Graph Interaction & Controls
@@ -83,5 +83,5 @@ Phases execute in numeric order: 05 → 06 → 07
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 05. Backend Graph API | v1.1 | 2/2 | Complete    | 2026-04-10 |
-| 06. Graph Page & Core Visualization | v1.1 | 0/? | Not started | - |
+| 06. Graph Page & Core Visualization | v1.1 | 1/2 | In Progress|  |
 | 07. Graph Interaction & Controls | v1.1 | 0/? | Not started | - |

@@ -23,7 +23,7 @@ Requirements for graph visualization milestone. Each maps to roadmap phases.
 - [ ] **GVIZ-05**: Node labels display entity names with truncation for long names
 - [ ] **GVIZ-06**: User can zoom and pan the graph canvas
 - [ ] **GVIZ-07**: Graph canvas is responsive and fills available space
-- [ ] **GVIZ-08**: Loading state displayed while graph data is fetched
+- [x] **GVIZ-08**: Loading state displayed while graph data is fetched
 
 ### Interaction & Controls
 
@@ -33,7 +33,7 @@ Requirements for graph visualization milestone. Each maps to roadmap phases.
 - [ ] **GINT-04**: User can toggle visibility of category nodes on/off
 - [ ] **GINT-05**: User can toggle visibility of location nodes on/off
 - [ ] **GINT-06**: A legend/color key shows entity type → color mapping
-- [ ] **GINT-07**: Graph page is accessible from sidebar navigation
+- [x] **GINT-07**: Graph page is accessible from sidebar navigation
 
 ## v1.2 Requirements
 
@@ -81,14 +81,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GVIZ-05 | Phase 06 | Pending |
 | GVIZ-06 | Phase 06 | Pending |
 | GVIZ-07 | Phase 06 | Pending |
-| GVIZ-08 | Phase 06 | Pending |
+| GVIZ-08 | Phase 06 | Complete |
 | GINT-01 | Phase 07 | Pending |
 | GINT-02 | Phase 07 | Pending |
 | GINT-03 | Phase 07 | Pending |
 | GINT-04 | Phase 07 | Pending |
 | GINT-05 | Phase 07 | Pending |
 | GINT-06 | Phase 07 | Pending |
-| GINT-07 | Phase 06 | Pending |
+| GINT-07 | Phase 06 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 19 total
