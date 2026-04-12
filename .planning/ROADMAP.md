@@ -54,12 +54,11 @@ Plans:
   3. Edges are visually differentiated by relationship type (category, location, parent-child, tag)
   4. User can zoom in/out and pan across the graph; canvas fills available viewport space and responds to window resize
   5. A loading indicator appears while graph data is being fetched
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 06-01: TBD
-- [ ] 06-02: TBD
-- [ ] 06-03: TBD
+- [ ] 06-01-PLAN.md — Data layer & navigation wiring (types, fragment, hook, query keys, invalidation, sidebar)
+- [ ] 06-02-PLAN.md — Graph route & core visualization (ForceGraph2D, visual treatments, loading/empty states)
 
 ### Phase 07: Graph Interaction & Controls
 **Goal**: User can explore and navigate their inventory data through interactive graph behaviors and filtering controls
