@@ -24,7 +24,7 @@ See .planning/archive/ for v1.0 phase details.
 **Milestone Goal:** Add a force-directed graph visualization page showing connections between items, categories, locations, and tags — making hidden patterns in inventory data visible.
 
 - [x] **Phase 05: Backend Graph API** — Dedicated GraphQL query serving graph nodes and edges with auth, workspace scoping, and soft-delete filtering (completed 2026-04-10)
-- [ ] **Phase 06: Graph Page & Core Visualization** — Force-directed graph page with color-coded, size-scaled nodes, labeled edges, zoom/pan, and sidebar navigation
+- [x] **Phase 06: Graph Page & Core Visualization** — Force-directed graph page with color-coded, size-scaled nodes, labeled edges, zoom/pan, and sidebar navigation (completed 2026-04-12)
 - [ ] **Phase 07: Graph Interaction & Controls** — Hover highlight, click select, double-click navigate, node type toggles, and legend
 
 ## Phase Details
@@ -58,7 +58,7 @@ Plans:
 
 Plans:
 - [x] 06-01-PLAN.md — Data layer & navigation wiring (types, fragment, hook, query keys, invalidation, sidebar)
-- [ ] 06-02-PLAN.md — Graph route & core visualization (ForceGraph2D, visual treatments, loading/empty states)
+- [x] 06-02-PLAN.md — Graph route & core visualization (ForceGraph2D, visual treatments, loading/empty states)
 
 ### Phase 07: Graph Interaction & Controls
 **Goal**: User can explore and navigate their inventory data through interactive graph behaviors and filtering controls
@@ -83,5 +83,5 @@ Phases execute in numeric order: 05 → 06 → 07
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 05. Backend Graph API | v1.1 | 2/2 | Complete    | 2026-04-10 |
-| 06. Graph Page & Core Visualization | v1.1 | 1/2 | In Progress|  |
+| 06. Graph Page & Core Visualization | v1.1 | 2/2 | Complete   | 2026-04-12 |
 | 07. Graph Interaction & Controls | v1.1 | 0/? | Not started | - |

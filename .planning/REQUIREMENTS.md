@@ -16,13 +16,13 @@ Requirements for graph visualization milestone. Each maps to roadmap phases.
 
 ### Core Visualization
 
-- [ ] **GVIZ-01**: Graph renders with force-directed layout producing organic clustering
-- [ ] **GVIZ-02**: Nodes are color-coded by entity type (item, category, location)
-- [ ] **GVIZ-03**: Node size scales with connection count — more connections = larger node
-- [ ] **GVIZ-04**: Edges are visually differentiated by relationship type (category, location, parent-child, tag)
-- [ ] **GVIZ-05**: Node labels display entity names with truncation for long names
-- [ ] **GVIZ-06**: User can zoom and pan the graph canvas
-- [ ] **GVIZ-07**: Graph canvas is responsive and fills available space
+- [x] **GVIZ-01**: Graph renders with force-directed layout producing organic clustering
+- [x] **GVIZ-02**: Nodes are color-coded by entity type (item, category, location)
+- [x] **GVIZ-03**: Node size scales with connection count — more connections = larger node
+- [x] **GVIZ-04**: Edges are visually differentiated by relationship type (category, location, parent-child, tag)
+- [x] **GVIZ-05**: Node labels display entity names with truncation for long names
+- [x] **GVIZ-06**: User can zoom and pan the graph canvas
+- [x] **GVIZ-07**: Graph canvas is responsive and fills available space
 - [x] **GVIZ-08**: Loading state displayed while graph data is fetched
 
 ### Interaction & Controls
@@ -74,13 +74,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GAPI-02 | Phase 05 | Complete |
 | GAPI-03 | Phase 05 | Complete |
 | GAPI-04 | Phase 05 | Complete |
-| GVIZ-01 | Phase 06 | Pending |
-| GVIZ-02 | Phase 06 | Pending |
-| GVIZ-03 | Phase 06 | Pending |
-| GVIZ-04 | Phase 06 | Pending |
-| GVIZ-05 | Phase 06 | Pending |
-| GVIZ-06 | Phase 06 | Pending |
-| GVIZ-07 | Phase 06 | Pending |
+| GVIZ-01 | Phase 06 | Complete |
+| GVIZ-02 | Phase 06 | Complete |
+| GVIZ-03 | Phase 06 | Complete |
+| GVIZ-04 | Phase 06 | Complete |
+| GVIZ-05 | Phase 06 | Complete |
+| GVIZ-06 | Phase 06 | Complete |
+| GVIZ-07 | Phase 06 | Complete |
 | GVIZ-08 | Phase 06 | Complete |
 | GINT-01 | Phase 07 | Pending |
 | GINT-02 | Phase 07 | Pending |
