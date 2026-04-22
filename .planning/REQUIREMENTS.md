@@ -27,12 +27,12 @@ Requirements for graph visualization milestone. Each maps to roadmap phases.
 
 ### Interaction & Controls
 
-- [ ] **GINT-01**: Hovering a node highlights its neighborhood and dims unrelated nodes/edges
-- [ ] **GINT-02**: Clicking a node selects it with persistent highlight
-- [ ] **GINT-03**: Double-clicking a node navigates to the entity detail page
+- [x] **GINT-01**: Hovering a node highlights its neighborhood and dims unrelated nodes/edges
+- [x] **GINT-02**: Clicking a node selects it with persistent highlight
+- [x] **GINT-03**: Double-clicking a node navigates to the entity detail page
 - [ ] **GINT-04**: User can toggle visibility of category nodes on/off
 - [ ] **GINT-05**: User can toggle visibility of location nodes on/off
-- [ ] **GINT-06**: A legend/color key shows entity type → color mapping
+- [x] **GINT-06**: A legend/color key shows entity type → color mapping
 - [x] **GINT-07**: Graph page is accessible from sidebar navigation
 
 ## v1.2 Requirements
@@ -82,12 +82,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GVIZ-06 | Phase 06 | Complete |
 | GVIZ-07 | Phase 06 | Complete |
 | GVIZ-08 | Phase 06 | Complete |
-| GINT-01 | Phase 07 | Pending |
-| GINT-02 | Phase 07 | Pending |
-| GINT-03 | Phase 07 | Pending |
+| GINT-01 | Phase 07 | Complete |
+| GINT-02 | Phase 07 | Complete |
+| GINT-03 | Phase 07 | Complete |
 | GINT-04 | Phase 07 | Pending |
 | GINT-05 | Phase 07 | Pending |
-| GINT-06 | Phase 07 | Pending |
+| GINT-06 | Phase 07 | Complete |
 | GINT-07 | Phase 06 | Complete |
 
 **Coverage:**

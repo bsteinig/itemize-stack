@@ -72,7 +72,7 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 07-01-PLAN.md — Hover highlight, click-select, double-click navigation, and color legend
+- [x] 07-01-PLAN.md — Hover highlight, click-select, double-click navigation, and color legend
 - [ ] 07-02-PLAN.md — Toggle controls for category/location visibility with re-layout
 
 ## Progress
@@ -84,4 +84,4 @@ Phases execute in numeric order: 05 → 06 → 07
 |-------|-----------|----------------|--------|-----------|
 | 05. Backend Graph API | v1.1 | 2/2 | Complete    | 2026-04-10 |
 | 06. Graph Page & Core Visualization | v1.1 | 2/2 | Complete    | 2026-04-12 |
-| 07. Graph Interaction & Controls | v1.1 | 0/2 | Not started | - |
+| 07. Graph Interaction & Controls | v1.1 | 1/2 | In Progress|  |
