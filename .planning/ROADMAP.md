@@ -25,7 +25,7 @@ See .planning/archive/ for v1.0 phase details.
 
 - [x] **Phase 05: Backend Graph API** — Dedicated GraphQL query serving graph nodes and edges with auth, workspace scoping, and soft-delete filtering (completed 2026-04-10)
 - [x] **Phase 06: Graph Page & Core Visualization** — Force-directed graph page with color-coded, size-scaled nodes, labeled edges, zoom/pan, and sidebar navigation (completed 2026-04-12)
-- [ ] **Phase 07: Graph Interaction & Controls** — Hover highlight, click select, double-click navigate, node type toggles, and legend
+- [x] **Phase 07: Graph Interaction & Controls** — Hover highlight, click select, double-click navigate, node type toggles, and legend (completed 2026-04-22)
 
 ## Phase Details
 
@@ -73,7 +73,7 @@ Plans:
 
 Plans:
 - [x] 07-01-PLAN.md — Hover highlight, click-select, double-click navigation, and color legend
-- [ ] 07-02-PLAN.md — Toggle controls for category/location visibility with re-layout
+- [x] 07-02-PLAN.md — Toggle controls for category/location visibility with re-layout
 
 ## Progress
 
@@ -84,4 +84,4 @@ Phases execute in numeric order: 05 → 06 → 07
 |-------|-----------|----------------|--------|-----------|
 | 05. Backend Graph API | v1.1 | 2/2 | Complete    | 2026-04-10 |
 | 06. Graph Page & Core Visualization | v1.1 | 2/2 | Complete    | 2026-04-12 |
-| 07. Graph Interaction & Controls | v1.1 | 1/2 | In Progress|  |
+| 07. Graph Interaction & Controls | v1.1 | 2/2 | Complete   | 2026-04-22 |
