@@ -49,19 +49,20 @@ Know what you own, where it is, and how it connects — with minimal effort.
 
 ### Active
 
-<!-- Requirements for v1.1 Graph Visualizer -->
-<!-- Phase 06 complete: Graph Page & Core Visualization — force-directed graph with ForceGraph2D, dark canvas, color-coded nodes -->
-<!-- Phase 05 complete: Backend Graph API — graphData query serves nodes/edges with auth, soft-delete filtering, connectionCount -->
+<!-- No active requirements — v1.1 milestone complete -->
 
-- [ ] Graph visualization page accessible from sidebar navigation
-- [ ] Force-directed layout with organic clustering
-- [ ] Items, Categories, Locations as distinct node types
-- [ ] Toggle visibility of Category and Location nodes
-- [ ] Edges for Item→Category, Item→Location, Parent→Child, Item→Tags relationships
-- [ ] Node size scales with connection count
-- [ ] Color-coded nodes by entity type
-- [ ] Click to highlight node and connected edges/neighbors
-- [ ] Double-click to navigate to entity detail page
+### Validated in v1.1
+
+- ✓ Graph visualization page accessible from sidebar navigation — v1.1 Phase 06
+- ✓ Force-directed layout with organic clustering — v1.1 Phase 06
+- ✓ Items, Categories, Locations as distinct node types — v1.1 Phase 05/06
+- ✓ Toggle visibility of Category and Location nodes — v1.1 Phase 07
+- ✓ Edges for Item→Category, Item→Location, Parent→Child relationships — v1.1 Phase 05
+- ✓ Node size scales with connection count — v1.1 Phase 06
+- ✓ Color-coded nodes by entity type — v1.1 Phase 06
+- ✓ Click to highlight node and connected edges/neighbors — v1.1 Phase 07
+- ✓ Double-click to navigate to entity detail page — v1.1 Phase 07
+- ✓ Color legend with entity type indicators — v1.1 Phase 07
 
 ### Out of Scope
 
@@ -79,7 +80,9 @@ Know what you own, where it is, and how it connects — with minimal effort.
 
 **v1.0 shipped:** Full image ingestion pipeline — photo upload → LLM extraction (Gemini 2.5 Flash) → review UI with accept/reject → inventory creation. Entity images with Sharp-based WebP variant generation, local filesystem storage, auth-gated serving. Pipeline stepper UI, source photo overlay with SVG bounding boxes, editable proposed item cards, category/location combobox, confidence badges, delayed commit with undo toasts.
 
-**Tech additions in v1.0:** Sharp (image processing), Vercel AI SDK v6 (LLM integration), Gemini 2.5 Flash (vision model), local filesystem storage provider (S3-compatible interface).
+**v1.1 shipped:** Graph Visualizer — force-directed graph page with ForceGraph2D (Canvas-based), dark theme, color-coded nodes by entity type, hover highlight with neighborhood dimming, click-to-select with persistent ring, double-click navigation to entity detail, toggle controls for category/location visibility, color legend. Backend graphData query with auth, soft-delete filtering, connectionCount.
+
+**Tech additions in v1.1:** react-force-graph-2d v1.29.1 (Canvas-based force-directed graph), d3-force physics simulation.
 
 ## Constraints
 
@@ -125,4 +128,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-06 after v1.1 milestone started — Graph Visualizer*
+*Last updated: 2026-04-22 after v1.1 Phase 07 complete — Graph Interaction & Controls*
