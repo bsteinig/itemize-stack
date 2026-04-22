@@ -69,11 +69,11 @@ Plans:
   2. Clicking a node selects it with persistent highlight; double-clicking a node navigates to that entity's detail page
   3. User can toggle category and location node visibility on/off, and the graph immediately updates to show/hide those node types and their edges
   4. A legend displays the color-to-entity-type mapping for items, categories, and locations
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 07-01: TBD
-- [ ] 07-02: TBD
+- [ ] 07-01-PLAN.md — Hover highlight, click-select, double-click navigation, and color legend
+- [ ] 07-02-PLAN.md — Toggle controls for category/location visibility with re-layout
 
 ## Progress
 
@@ -84,4 +84,4 @@ Phases execute in numeric order: 05 → 06 → 07
 |-------|-----------|----------------|--------|-----------|
 | 05. Backend Graph API | v1.1 | 2/2 | Complete    | 2026-04-10 |
 | 06. Graph Page & Core Visualization | v1.1 | 2/2 | Complete    | 2026-04-12 |
-| 07. Graph Interaction & Controls | v1.1 | 0/? | Not started | - |
+| 07. Graph Interaction & Controls | v1.1 | 0/2 | Not started | - |
