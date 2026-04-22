@@ -8,17 +8,9 @@ Itemize is a personal inventory management app for tracking physical objects wit
 
 Know what you own, where it is, and how it connects — with minimal effort.
 
-## Current Milestone: v1.1 Graph Visualizer
+## Current Milestone: None — v1.1 shipped
 
-**Goal:** Add a force-directed graph visualization page showing connections between items, categories, locations, and tags — making hidden patterns in inventory data visible.
-
-**Target features:**
-- Force-directed graph page (Obsidian-style) in sidebar navigation
-- Items as always-visible nodes; Categories and Locations as toggleable node types
-- Edges: Item→Category, Item→Location, Parent→Child, Item→Tags
-- Node size scales with connection count (highly connected = larger)
-- Color-coded by entity type
-- Click to highlight, double-click to navigate to entity detail
+**v1.1 Graph Visualizer shipped 2026-04-22.** Planning next milestone.
 
 ## Requirements
 
@@ -47,11 +39,7 @@ Know what you own, where it is, and how it connects — with minimal effort.
 - ✓ Review/confirmation UI showing proposed items before creation — v1.0 Phase 4
 - ✓ User can edit, accept, or reject individual proposed items — v1.0 Phase 4
 
-### Active
-
-<!-- No active requirements — v1.1 milestone complete -->
-
-### Validated in v1.1
+<!-- Capabilities validated during v1.1 milestone -->
 
 - ✓ Graph visualization page accessible from sidebar navigation — v1.1 Phase 06
 - ✓ Force-directed layout with organic clustering — v1.1 Phase 06
@@ -63,6 +51,10 @@ Know what you own, where it is, and how it connects — with minimal effort.
 - ✓ Click to highlight node and connected edges/neighbors — v1.1 Phase 07
 - ✓ Double-click to navigate to entity detail page — v1.1 Phase 07
 - ✓ Color legend with entity type indicators — v1.1 Phase 07
+
+### Active
+
+<!-- No active requirements — between milestones -->
 
 ### Out of Scope
 
@@ -109,6 +101,10 @@ Know what you own, where it is, and how it connects — with minimal effort.
 | 10% padding on bounding box crops | Raw LLM bounding boxes clip item edges | ✅ Validated — padding produces better thumbnails |
 | Delayed commit with undo | Prevent accidental accepts, let user course-correct | ✅ Validated — 5s toast with Undo works well |
 | Directory-based image storage | Variants as sibling files in a directory (not suffix pattern) | ✅ Validated — cleaner than `key-variant.webp`, works for both entity and pipeline images |
+| react-force-graph-2d for visualization | Canvas-based, handles 500+ nodes, d3-force physics, declarative React API | ✅ Validated — smooth rendering, ~105KB gzipped, good DX |
+| Single graphData query (no pagination) | Graph needs all data at once for force simulation; v1 inventories are small | ✅ Validated — 3 parallel Drizzle queries via Promise.all, fast enough |
+| Canvas over SVG for graph rendering | SVG breaks at 500+ nodes; Canvas maintains 60fps | ✅ Validated — custom nodeCanvasObject/linkCanvasObject work well |
+| GraphQL enum parent_child (underscore) | Hyphens invalid in GraphQL enum values; matches existing like_new convention | ✅ Validated — caught hyphen bug during integration audit |
 
 ## Evolution
 
@@ -128,4 +124,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-22 after v1.1 Phase 07 complete — Graph Interaction & Controls*
+*Last updated: 2026-04-22 after v1.1 milestone complete — Graph Visualizer shipped*

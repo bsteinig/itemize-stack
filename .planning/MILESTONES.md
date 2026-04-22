@@ -1,5 +1,19 @@
 # Milestones
 
+## v1.1 Graph Visualizer (Shipped: 2026-04-22)
+
+**Phases completed:** 3 phases, 6 plans, 10 tasks
+
+**Key accomplishments:**
+
+- Commit:
+- TanStack Query data layer for graph visualization — types, GraphQL query, useGraphData hook, cache invalidation across 14 entity mutation strategies, and sidebar nav entry
+- Force-directed graph page with ForceGraph2D — color-coded nodes, connection-sized circles, dash-differentiated edges, Obsidian-style dark canvas with loading/empty states
+- Hover highlight with neighbor dimming, click-to-select ring, double-click navigation, and color legend overlay for graph page
+- Category/Location toggle switches in floating panel with filtered graph data and simulation reheat for smooth node redistribution
+
+---
+
 ## v1.0 Image Ingestion Pipeline (Shipped: 2026-04-06)
 
 **Phases completed:** 4 phases, 13 plans, 27 tasks
