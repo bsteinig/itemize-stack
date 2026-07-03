@@ -6,7 +6,7 @@ This repository contains the full stack for the Itemize application, including t
 
 - `itemize-graphql/` - Backend GraphQL server (Fastify + Mercurius)
 - `itemize-web/` - Frontend React application (Vite + TanStack Router)
-- `gateway/` - Nginx reverse proxy configurations
+- `gateway/` - Nginx config for the local development proxy
 - `scripts/` - Utility scripts for development, deployment, and maintenance
 - `context/` - Design documents and product specifications
 
@@ -47,7 +47,7 @@ Access the app at: http://localhost:9090
 
 ```bash
 # Terminal 1: Start Postgres
-docker compose -f docker-compose.postgres.yml up -d
+docker compose -f docker-compose.dev-postgres.yml up -d
 
 # Terminal 2: Backend (port 3000)
 cd itemize-graphql
@@ -64,57 +64,41 @@ pnpm dev
 **Stopping development:**
 - Press Ctrl+C if using `dev.sh`
 - Postgres keeps running between sessions for faster startup
-- To stop Postgres: `docker compose -f docker-compose.postgres.yml down`
+- To stop Postgres: `docker compose -f docker-compose.dev-postgres.yml down`
 
 See [gateway/README.md](gateway/README.md) for detailed proxy documentation.
 
-## Gateway Deployment
+## Production Deployment
 
-The gateway deployment uses an nginx reverse proxy to serve both frontend and backend under a **single port**. This is the recommended approach because:
+Production runs a **single unified app container** (`ghcr.io/bsteinig/itemize-stack`) behind Traefik. The Fastify server handles the API and also serves the built SPA (with an `index.html` fallback for client-side routes) — there is no nginx anywhere in the production stack.
 
 - No CORS configuration needed (everything is same-origin)
-- Single port to expose (simpler firewall rules)
-- Host/domain agnostic - works with any hostname
-- Easy to put behind Nginx Proxy Manager or any reverse proxy
+- Two containers total: the app and PostgreSQL
+- TLS termination and host routing handled by Traefik
 - Bundled PostgreSQL for easy self-hosting
 
 ```bash
-# Quick start (app available at http://localhost:8080)
-docker compose -f docker-compose.gateway.yml up -d
-
-# Custom port
-ITEMIZE_PORT=9090 docker compose -f docker-compose.gateway.yml up -d
+docker compose -f docker-compose.prod.yml up -d
 ```
 
 **Architecture:**
 ```
-User :8080 ──▶ itemize-gateway (nginx)
-                 │
-                 ├── /          → itemize-web:80    (React SPA)
-                 ├── /graphql   → itemize-graphql:4000
-                 ├── /api/auth/ → itemize-graphql:4000
-                 ├── /health    → itemize-graphql:4000
-                 └── /metrics   → itemize-graphql:4000
+Internet ──▶ Traefik (HTTPS, itemize.oceanus.sh)
+               │
+               └── itemize-stack:4000 (Fastify)
+                     ├── /graphql, /graphiql      GraphQL API
+                     ├── /api/*                   REST endpoints (auth, uploads, images)
+                     ├── /health, /ready, /metrics
+                     └── /*                       React SPA (static files + index.html fallback)
 
-itemize-graphql ──▶ postgres:5432 (PostgreSQL)
+itemize-stack ──▶ postgres:5432 (PostgreSQL)
 ```
 
-**With Nginx Proxy Manager:**
-
-1. Create a Proxy Host in NPM
-2. Domain: `itemize.yourdomain.com`
-3. Forward to: `itemize-gateway:80`
-4. Connect NPM to the `itemize-network`:
-   ```bash
-   docker network connect itemize-network nginx-proxy-manager
-   ```
-5. Enable SSL as usual
-
-See [gateway/README.md](gateway/README.md) for more details.
+The unified image is built from the root `Dockerfile` (frontend built without `VITE_API_URL`/`VITE_GRAPHQL_URL`, so it defaults to same-origin) and published by `.github/workflows/ci-cd.yml`. Vite's content-hashed assets are served with immutable 1-year caching; response compression is handled by Traefik's `compress` middleware.
 
 ### Configuration
 
-The deployment uses `docker-compose.gateway.yml` by default. You can customize the deployment by setting environment variables before running the script or by modifying the `.env` file (if you create one).
+The deployment uses `docker-compose.prod.yml` by default. You can customize the deployment by setting environment variables before running the script or by modifying the `.env` file (if you create one).
 
 **Environment Variables:**
 
@@ -127,7 +111,7 @@ The deployment uses `docker-compose.gateway.yml` by default. You can customize t
 | `BETTER_AUTH_SECRET` | (change this!) | Secret key for authentication |
 | `BETTER_AUTH_URL` | (empty) | The public URL of the API |
 | `CORS_ORIGIN` | `*` | Allowed origins for CORS |
-| `ITEMIZE_PORT` | `8080` | The port to expose the gateway on |
+| `ENABLE_GRAPHIQL` | `false` | Expose the GraphiQL UI at `/graphiql` |
 
 ### Using an External Database
 
@@ -135,7 +119,7 @@ To use a managed PostgreSQL instance (Supabase, Neon, RDS, etc.):
 
 ```bash
 DATABASE_URL="postgresql://user:pass@host:5432/dbname" \
-  docker compose -f docker-compose.gateway.yml up -d
+  docker compose -f docker-compose.prod.yml up -d
 ```
 
 When `DATABASE_URL` is set, the bundled Postgres container still starts but won't be used.

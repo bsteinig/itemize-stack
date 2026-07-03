@@ -15,7 +15,7 @@ Itemize is a personal inventory management application with three core entities:
 itemize-stack/
 ├── itemize-graphql/    # Backend: Fastify + Mercurius GraphQL server
 ├── itemize-web/        # Frontend: Vite + React + TanStack Router
-├── gateway/            # Nginx reverse proxy configurations
+├── gateway/            # Nginx config for the local dev proxy (prod routing is via Traefik labels)
 ├── scripts/            # Dev/deploy utility scripts
 └── context/            # Design documents (authoritative requirements)
 ```

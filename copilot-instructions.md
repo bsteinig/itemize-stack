@@ -101,7 +101,6 @@ Itemize is a personal inventory management app for tracking physical objects wit
 - Node.js v18+ runtime
 - PostgreSQL 16+ database
 - Docker container runtime (containerized deployment)
-- nginx reverse proxy (gateway)
 - Traefik reverse proxy (TLS termination and routing)
 - Container-based: Docker images published to ghcr.io
 - Orchestration: Docker Compose (single-machine) or Kubernetes (scalable)
@@ -262,10 +261,10 @@ Itemize is a personal inventory management app for tracking physical objects wit
 - Contains: Zod schemas for all input types
 - Depends on: Zod library
 - Used by: GraphQL resolvers
-- Purpose: Request routing, proxying, and TLS termination
-- Location: `gateway/`
-- Contains: Nginx configuration files
-- Depends on: Docker
+- Purpose: Request routing (TLS termination handled by Traefik)
+- Location: Traefik labels in `docker-compose.prod.yml` (prod, unified container); `gateway/nginx.dev.conf` (dev proxy)
+- Contains: Path-based routing rules for API vs SPA
+- Depends on: Traefik (prod) / nginx (dev)
 - Used by: External clients
 ## Data Flow
 - No subscriptions implemented - polling via React Query (default 5-10 minute intervals)
@@ -298,8 +297,8 @@ Itemize is a personal inventory management app for tracking physical objects wit
 - Location: `itemize-web/src/router.tsx`
 - Triggers: Route navigation
 - Responsibilities:
-- Location: `gateway/nginx.conf` and `gateway/nginx.dev.conf`
-- Triggers: Docker container startup
+- Location: `gateway/nginx.dev.conf` (dev proxy only)
+- Triggers: `./scripts/dev-proxy.sh start`
 - Responsibilities:
 ## Error Handling
 - Drizzle ORM throws on constraint violations, connection errors

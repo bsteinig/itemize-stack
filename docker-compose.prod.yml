@@ -1,20 +1,22 @@
-# Gateway-based deployment for Itemize (Traefik-integrated)
+# Production deployment for Itemize (Traefik-integrated)
 #
-# This setup uses an nginx gateway to unify frontend and backend, with Traefik
-# handling TLS termination and host-based routing.
+# A single unified app container serves both the API and the built SPA:
+# the Fastify server handles /graphql, /api/*, etc. and serves the frontend
+# static files for everything else (STATIC_ROOT is baked into the image).
+# Traefik handles TLS termination and host routing.
 #
 # Architecture:
-#   Internet → Traefik (HTTPS) → nginx gateway → itemize-web / itemize-graphql
+#   Internet → Traefik (HTTPS) → itemize-stack:4000 (API + SPA) → postgres
 #
 # Prerequisites:
-#   - Traefik running with the external 'traefik' network
+#   - Traefik running with access to this stack's network
 #   - DNS record for itemize.oceanus.sh pointing to the Traefik host
 #
 # Usage:
-#   docker compose -f docker-compose.gateway.yml up -d
+#   docker compose -f docker-compose.prod.yml up -d
 #
 # External Database: Set DATABASE_URL to use an external Postgres instance
-#   DATABASE_URL=postgresql://user:pass@host:5432/db docker compose -f docker-compose.gateway.yml up -d
+#   DATABASE_URL=postgresql://user:pass@host:5432/db docker compose -f docker-compose.prod.yml up -d
 
 services:
   postgres:
@@ -36,30 +38,9 @@ services:
     networks:
       - itemize-network
 
-  itemize-gateway:
-    image: nginx:alpine
-    container_name: itemize-gateway
-    restart: unless-stopped
-    depends_on:
-      - itemize-graphql
-      - itemize-web
-    volumes:
-      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
-    expose:
-      - "80"
-    networks:
-      - itemize-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.itemize.rule=Host(`itemize.oceanus.sh`)"
-      - "traefik.http.routers.itemize.entryPoints=https"
-      - "traefik.http.routers.itemize.tls=true"
-      - "traefik.http.routers.itemize.tls.certresolver=cloudflare"
-      - "traefik.http.services.itemize.loadbalancer.server.port=80"
-
-  itemize-graphql:
-    image: ghcr.io/bsteinig/itemize-graphql:latest
-    container_name: itemize-graphql
+  itemize-stack:
+    image: ghcr.io/bsteinig/itemize-stack:latest
+    container_name: itemize-stack
     restart: unless-stopped
     depends_on:
       postgres:
@@ -78,15 +59,16 @@ services:
       ENABLE_GRAPHIQL: ${ENABLE_GRAPHIQL:-false}
     networks:
       - itemize-network
-
-  itemize-web:
-    image: ghcr.io/bsteinig/itemize-web:latest
-    container_name: itemize-web
-    restart: unless-stopped
-    expose:
-      - "80"
-    networks:
-      - itemize-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.itemize.rule=Host(`itemize.oceanus.sh`)"
+      - "traefik.http.routers.itemize.entryPoints=https"
+      - "traefik.http.routers.itemize.tls=true"
+      - "traefik.http.routers.itemize.tls.certresolver=cloudflare"
+      - "traefik.http.routers.itemize.middlewares=itemize-compress"
+      - "traefik.http.services.itemize.loadbalancer.server.port=4000"
+      # Response compression (replaces gzip from the old nginx gateway)
+      - "traefik.http.middlewares.itemize-compress.compress=true"
 
 volumes:
   postgres-data:
