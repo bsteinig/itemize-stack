@@ -1,27 +1,30 @@
-# Gateway / Proxy Configuration
+# Development Proxy Configuration
 
-This directory contains nginx configurations for proxying the Itemize frontend and backend under a single origin.
+This directory contains the nginx configuration for the **local development proxy**, which serves the frontend and backend under a single origin during development.
+
+> **Production note:** Production does not use nginx at all. A single unified
+> container (`ghcr.io/bsteinig/itemize-stack`) serves both the API and the built
+> SPA, with Traefik in front for TLS and host routing — see
+> [`docker-compose.prod.yml`](../docker-compose.prod.yml).
 
 ## Overview
 
-The gateway pattern puts an nginx reverse proxy in front of both the frontend and backend services, presenting them under a **single origin and port**. This eliminates CORS issues and makes the deployment host-agnostic.
+The proxy presents the Vite dev server and the GraphQL backend under a **single origin and port**, eliminating CORS issues in development.
 
 ```
                     ┌─────────────────────────────────────────┐
-                    │           itemize-gateway               │
-                    │              (nginx)                    │
+                    │        nginx dev proxy (:9090)          │
                     │                                         │
-User ──────────────▶│  /          → itemize-web:80           │
-  :8080             │  /graphql   → itemize-graphql:4000     │
-                    │  /api/auth/ → itemize-graphql:4000     │
-                    │  /health    → itemize-graphql:4000     │
-                    │  /metrics   → itemize-graphql:4000     │
+User ──────────────▶│  /          → localhost:5173 (Vite)    │
+  :9090             │  /graphql   → localhost:3000           │
+                    │  /api/auth/ → localhost:3000           │
+                    │  /health    → localhost:3000           │
+                    │  /metrics   → localhost:3000           │
                     └─────────────────────────────────────────┘
 ```
 
 ## Files
 
-- `nginx.conf` - Production configuration (for Docker)
 - `nginx.dev.conf` - Development configuration (for local development)
 
 ## Development Proxy
@@ -156,45 +159,3 @@ Logs are written to the `logs/` directory:
 **Auth cookies not working:**
 - Make sure `BETTER_AUTH_URL` in backend .env points to the proxy: `http://localhost:9090`
 - Cookies are forwarded through the proxy automatically
-
-## Production Deployment
-
-### Routes (Production)
-
-| Path | Destination | Description |
-|------|-------------|-------------|
-| `/` | `itemize-web:80` | React SPA (frontend) |
-| `/graphql` | `itemize-graphql:4000` | GraphQL API |
-| `/graphiql` | `itemize-graphql:4000` | GraphiQL UI (if enabled) |
-| `/api/auth/*` | `itemize-graphql:4000` | Better Auth endpoints |
-| `/health` | `itemize-graphql:4000` | Health check |
-| `/metrics` | `itemize-graphql:4000` | Prometheus metrics |
-
-### Usage
-
-From the root of the repository:
-
-```bash
-# Start with default port (8080)
-docker compose -f docker-compose.gateway.yml up -d
-
-# Start with custom port
-ITEMIZE_PORT=9090 docker compose -f docker-compose.gateway.yml up -d
-```
-
-## With Nginx Proxy Manager
-
-If you're using Nginx Proxy Manager for HTTPS/domain management:
-
-1. Create a new Proxy Host in NPM
-2. Set the domain (e.g., `itemize.example.com`)
-3. Forward to:
-   - Hostname: `itemize-gateway` (Docker service name)
-   - Port: `80`
-4. Enable SSL via Let's Encrypt
-5. Make sure NPM is on the same Docker network (`itemize-network`)
-
-To connect NPM to the itemize network:
-```bash
-docker network connect itemize-network nginx-proxy-manager
-```
