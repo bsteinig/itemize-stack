@@ -43,62 +43,21 @@ Deploys production Docker images locally using GitHub Container Registry.
 - Docker and Docker Compose
 - GitHub authentication for GHCR (script will prompt)
 
-## Azure Backup Scripts
+## Production Backups
 
-Scripts for automated Azure Blob Storage backups of the Itemize data directory.
+This directory does not contain automated Azure or other cloud backup scripts.
+In particular, `install_azure.sh`, `backup_azure.sh`, and
+`uninstall_azure.sh` are not available and must not be relied on for recovery.
 
-### install_azure.sh
-
-Interactive installer for setting up automated Azure backups.
-
-**Usage:**
-```bash
-sudo ./scripts/install_azure.sh
-```
-
-**What it does:**
-- Prompts for Azure Storage account credentials
-- Creates `/etc/itemize-azure-backup.env` with configuration
-- Sets up daily cron job (03:30) for automatic backups
-- Creates Azure Blob container if it doesn't exist
-
-**Requirements:**
-- Root access
-- Azure CLI (`az`) installed and configured
-
-### backup_azure.sh
-
-Performs the actual backup to Azure Blob Storage.
-
-**Usage:**
-```bash
-# Manual backup (after install_azure.sh)
-sudo bash -c 'source /etc/itemize-azure-backup.env && ./scripts/backup_azure.sh'
-```
-
-**What it does:**
-- Creates timestamped .tar.gz archive of data directory
-- Uploads to Azure Blob Storage
-- Automatically prunes old backups (keeps last 14 by default)
-- Logs to `/var/log/itemize-azure-backup.log`
-
-### uninstall_azure.sh
-
-Removes Azure backup configuration and cron job.
-
-**Usage:**
-```bash
-sudo ./scripts/uninstall_azure.sh
-```
-
-**What it removes:**
-- `/etc/itemize-azure-backup.env`
-- `/etc/cron.d/itemize-azure-backup`
-- Does NOT delete existing backups in Azure
+A complete production backup must capture PostgreSQL and the `itemize-media`
+volume from the same quiesced point in time. The workspace ZIP export omits
+photos and is not a complete database-and-media backup. See
+[Persistent Media and Backups](../README.md#persistent-media-and-backups) for
+the existing-deployment migration procedure, verification steps, rollback
+guidance, and current backup limitations.
 
 ## Notes
 
 - All scripts are designed to be run from the project root
 - Scripts use relative paths that work regardless of where the scripts directory is located
 - The dev-proxy.sh script can be run without sudo
-- Azure scripts require root access for system-wide configuration

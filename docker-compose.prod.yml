@@ -57,6 +57,11 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://itemize.oceanus.sh}
       CORS_ORIGIN: "https://itemize.oceanus.sh"
       ENABLE_GRAPHIQL: ${ENABLE_GRAPHIQL:-false}
+      IMAGE_STORAGE_PATH: /app/data/images
+    volumes:
+      # /app/data is created as uid/gid 1001 in the image, so a new named
+      # volume is initialized with ownership writable by the non-root app.
+      - itemize-media:/app/data
     networks:
       - itemize-network
     labels:
@@ -72,6 +77,8 @@ services:
 
 volumes:
   postgres-data:
+  itemize-media:
+    name: itemize-media
 
 networks:
   itemize-network:
