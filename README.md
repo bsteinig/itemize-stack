@@ -14,7 +14,7 @@ This repository contains the full stack for the Itemize application, including t
 
 ### Prerequisites
 
-- Node.js (v18+)
+- Node.js 22.12+ (for the frontend and backend tooling)
 - pnpm
 - Docker (for PostgreSQL)
 - nginx (for the development proxy)
@@ -72,14 +72,15 @@ See [gateway/README.md](gateway/README.md) for detailed proxy documentation.
 
 Production runs a **single unified app container** (`ghcr.io/bsteinig/itemize-stack`) behind Traefik. The Fastify server handles the API and also serves the built SPA (with an `index.html` fallback for client-side routes) — there is no nginx anywhere in the production stack.
 
-- No CORS configuration needed (everything is same-origin)
+- Same-origin frontend and API (no separate frontend URL or container)
 - Two containers total: the app and PostgreSQL
 - TLS termination and host routing handled by Traefik
 - Bundled PostgreSQL for easy self-hosting
 
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
+**Existing installations:** Before pulling and recreating containers, read
+[Updating an existing installation](#updating-an-existing-installation) and
+[Persistent Media and Backups](#persistent-media-and-backups). Preserve the
+current database, media, credentials, and Compose project name.
 
 **Architecture:**
 ```
@@ -98,36 +99,191 @@ The unified image is built from the root `Dockerfile` (frontend built without `V
 
 ### Configuration
 
-The deployment uses `docker-compose.prod.yml` by default. You can customize the deployment by setting environment variables before running the script or by modifying the `.env` file (if you create one).
+Run production commands from the stack repository root, explicitly selecting
+`docker-compose.prod.yml`. Docker and the Compose v2 plugin are required;
+Node.js, pnpm, and nginx are not needed on the host when using the published image.
+Keep `scripts/postgres/` alongside the Compose file: it is mounted into PostgreSQL
+to initialize search extensions on a new database.
 
-**Environment Variables:**
+For a **new installation only**, copy the environment template and restrict its
+permissions. Do not overwrite an existing `.env`:
 
-| Variable | Default | Description |
+```bash
+cp .env.example .env
+chmod 600 .env
+openssl rand -hex 32
+openssl rand -hex 32
+```
+
+Put the first generated value in `BETTER_AUTH_SECRET` and the second in
+`POSTGRES_PASSWORD`. Replace both placeholders before starting the stack.
+Hex passwords avoid URL-encoding issues in Compose's generated database URL.
+Never reuse the template values or Compose's insecure fallback credentials.
+If an older template's populated credentials were used for a live deployment,
+plan a rotation; changing `POSTGRES_PASSWORD` in `.env` alone does not change
+the password stored in an existing PostgreSQL volume.
+
+Compose reads these variables from the root `.env` or exported shell environment:
+
+| Variable | Compose fallback | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | (built from below) | Full connection string (overrides individual vars) |
 | `POSTGRES_USER` | `itemize` | Database user (for bundled Postgres) |
-| `POSTGRES_PASSWORD` | `itemize` | Database password (for bundled Postgres) |
+| `POSTGRES_PASSWORD` | `itemize` (unsafe) | Set a unique password before initializing bundled Postgres |
 | `POSTGRES_DB` | `itemize` | Database name (for bundled Postgres) |
-| `BETTER_AUTH_SECRET` | (change this!) | Secret key for authentication |
-| `BETTER_AUTH_URL` | (empty) | The public URL of the API |
-| `CORS_ORIGIN` | `*` | Allowed origins for CORS |
+| `BETTER_AUTH_SECRET` | (insecure placeholder) | Set a unique authentication secret of at least 32 characters |
+| `BETTER_AUTH_URL` | `https://itemize.oceanus.sh` | Public HTTPS origin shared by the app and API |
 | `ENABLE_GRAPHIQL` | `false` | Expose the GraphiQL UI at `/graphiql` |
-| `IMAGE_STORAGE_PATH` | `/app/data/images` | Filesystem path for uploaded images; production Compose mounts the durable `itemize-media` volume at `/app/data` |
+
+The following values are **fixed in the base Compose file or image**, not
+overridden merely by adding them to `.env`:
+
+| Setting | Current value | How to customize |
+|---------|---------------|------------------|
+| `CORS_ORIGIN` | `https://itemize.oceanus.sh` | Set the app service's `environment` in a Compose override; keep it aligned with the public origin |
+| `NODE_ENV`, `HOST`, `PORT`, `LOG_LEVEL` | `production`, `0.0.0.0`, `4000`, `info` | Override the app service's `environment` if needed; port changes also require updating Traefik |
+| `IMAGE_STORAGE_PATH` | `/app/data/images` | Keep the default unless also adapting the persistent mount and backup paths |
+| `STATIC_ROOT` | `/app/public` (image) | Leave unchanged for the bundled React frontend |
+| Traefik host / entrypoint / certificate resolver | `itemize.oceanus.sh` / `https` / `cloudflare` | Override labels to match your existing Traefik configuration |
+
+Other backend settings, such as `GOOGLE_API_KEY` for image extraction, are not
+passed through by the base Compose file. If needed, add them to the app service's
+`environment` in your override, referencing values from `.env` rather than
+embedding secrets in YAML.
+
+### Connect your existing Traefik
+
+The base Compose file creates a private stack network; it does not attach
+Traefik automatically. Traefik must be able to discover the app's Docker labels
+and reach port `4000` over a shared Docker network. Neither the app port nor
+PostgreSQL needs to be published on the host.
+
+For Traefik running on the same Docker host, create `docker-compose.local.yml`
+with the following override. Set `networks.traefik.name` and the
+`traefik.docker.network` label to the actual existing Docker network name,
+replace the hostname in all three places, and use your configured entrypoint
+and certificate resolver. The example uses
+the current deployment's hostname and label defaults; it does not create or
+configure Traefik itself.
+
+```yaml
+services:
+  itemize-stack:
+    networks:
+      - traefik
+    environment:
+      BETTER_AUTH_URL: https://itemize.oceanus.sh
+      CORS_ORIGIN: https://itemize.oceanus.sh
+    labels:
+      traefik.docker.network: traefik
+      traefik.http.routers.itemize.rule: Host(`itemize.oceanus.sh`)
+      traefik.http.routers.itemize.entryPoints: https
+      traefik.http.routers.itemize.tls.certresolver: cloudflare
+
+networks:
+  traefik:
+    external: true
+    name: traefik
+```
+
+Here `traefik` under `networks` is a Compose key; `name` and the
+`traefik.docker.network` label must match the actual Docker network name.
+Compose merges this with the app's existing `itemize-network` attachment, keeping
+database connectivity. PostgreSQL stays on `itemize-network` only. The explicit
+network label tells Traefik which of the app's two networks to use.
+
+Point DNS for your hostname at the Traefik host. Keep `BETTER_AUTH_URL`,
+`CORS_ORIGIN`, and the Traefik host rule consistent. Values in the override's
+`environment` take precedence over those configured in the base Compose file,
+including `BETTER_AUTH_URL` from `.env`.
+
+**All commands below include this local override.** If Traefik already shares
+the base stack network and no override is needed, omit
+`-f docker-compose.local.yml` from every command. If you use a differently named
+override, substitute it consistently, including during migration and rollback.
+
+### Start a new installation
+
+After configuring credentials, DNS, and Traefik networking:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml config --quiet
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml pull
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml ps
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml logs --tail=100 itemize-stack
+```
+
+`config --quiet` checks Compose syntax, not credential strength, network
+existence, or whether Traefik has the named entrypoint and resolver.
+
+If GHCR denies the pull because the image is private, authenticate with
+`docker login ghcr.io` using an account/token with permission to read the package.
+There is no deployment helper script that performs this for you.
+
+The app entrypoint runs database migrations before starting Fastify. Check logs
+for successful startup, then open the public HTTPS URL and verify sign-in,
+a page refresh on a nested route, and an image upload. Confirm the media mount
+as described under [New installations](#new-installations). A successful
+`/health` response alone does not prove database access or storage is working.
+
+### Updating an existing installation
+
+Keep the original Compose project name (`-p` or `COMPOSE_PROJECT_NAME`, if used)
+and database volume mapping. Changing the project name or deployment directory
+can select a new, empty `postgres-data` volume. Do not run `down -v` during an
+upgrade.
+
+Before updating, stop application writes and preserve a matching database/media
+backup, current configuration, and the old image for rollback. Migrations run
+automatically on startup, so reverting only the image may not be sufficient.
+If images are still in the old container's writable layer, complete the
+[existing-installation media migration](#existing-installations) before
+recreating it.
+
+Once backups and storage migration are complete, and your override has been
+reviewed against the current configuration:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml config --quiet
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml pull itemize-stack
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --no-deps itemize-stack
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml logs --tail=100 itemize-stack
+```
+
+This assumes the existing PostgreSQL service is still running and healthy.
+The explicit pull fetches the current `latest` image; `up -d` alone can reuse a
+cached image. `--no-deps` leaves PostgreSQL untouched for an app-only update.
+For controlled releases, set the app's `image` to a published immutable digest
+in your override instead of tracking `latest`.
+
+Verify sign-in, inventory queries, existing images, a new upload, and refreshing
+a nested frontend URL before ending maintenance. Retain the backups until the
+deployment and recovery path are confirmed.
 
 ### Using an External Database
 
-To use a managed PostgreSQL instance (Supabase, Neon, RDS, etc.):
+Set `DATABASE_URL` in `.env` to the provider's PostgreSQL connection string,
+including any required TLS options, before following the same deployment steps.
+Provision the database and required `pg_trgm` extension with your provider;
+the bundled initialization scripts do not run against an external database.
+The app's database role must be able to apply migrations.
 
-```bash
-DATABASE_URL="postgresql://user:pass@host:5432/dbname" \
-  docker compose -f docker-compose.prod.yml up -d
-```
-
-When `DATABASE_URL` is set, the bundled Postgres container still starts but won't be used.
+Setting `DATABASE_URL` only redirects the app's connection: the bundled
+PostgreSQL container and health dependency remain in Compose and still start.
+It does not migrate existing data or automatically remove the bundled service.
+Use the provider's backup/restore procedure in place of the bundled-database
+commands below.
 
 ## Database Migrations
 
-Migrations are managed with Drizzle Kit:
+Production containers run `pnpm db:migrate` in the entrypoint on every startup
+and do not start Fastify if migrations fail. Do not generate migrations as part
+of deployment; the published image already contains them.
+
+For schema development, migrations are managed with Drizzle Kit. Export
+`DATABASE_URL` for the intended development database in the shell first;
+`drizzle.config.ts` reads it directly rather than loading `.env`:
 
 ```bash
 cd itemize-graphql
@@ -285,6 +441,8 @@ mount, stop and adapt every source, target, and verification path first.
 
 6. Deliberately recreate the app with the updated Compose file, then check
    several pre-existing image URLs and an upload before ending maintenance.
+   Keep PostgreSQL running. Include the same local override and Compose project
+   name used for the deployment (see [Traefik setup](#connect-your-existing-traefik)).
    Compose identifies containers by project/service labels and may replace the
    old container even if it was renamed, so the verified media/database backups,
    exported image, and configuration record are the rollback guarantee. Keep
@@ -292,7 +450,9 @@ mount, stop and adapt every source, target, and verification path first.
    recovery policy.
 
    ```bash
-   docker compose -f docker-compose.prod.yml up -d itemize-stack
+   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml config --quiet
+   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml pull itemize-stack
+   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --no-deps itemize-stack
    docker inspect itemize-stack \
      --format '{{range .Mounts}}{{if eq .Destination "/app/data"}}{{.Name}} -> {{.Destination}}{{end}}{{end}}'
    ```
@@ -370,10 +530,12 @@ EOF
 chmod 600 "$MIGRATION_DIR/rollback.compose.yml"
 docker compose \
   -f docker-compose.prod.yml \
+  -f docker-compose.local.yml \
   -f "$MIGRATION_DIR/rollback.compose.yml" \
   config --quiet
 docker compose \
   -f docker-compose.prod.yml \
+  -f docker-compose.local.yml \
   -f "$MIGRATION_DIR/rollback.compose.yml" \
   config > "$MIGRATION_DIR/rollback-effective.compose.yml"
 chmod 600 "$MIGRATION_DIR/rollback-effective.compose.yml"
@@ -389,15 +551,17 @@ export VERIFY_VOLUME
 # Repeat both docker run verification commands from step 5 here.
 ```
 
-Only after that verification succeeds, start with both Compose files. Once the
-app is running, check existing image URLs and a new upload; do not compare the
-snapshot checksums after writes resume.
+Only after that verification succeeds, start with the same deployment Compose
+files plus the rollback override, keeping PostgreSQL running. Once the app is
+running, check existing image URLs and a new upload; do not compare the snapshot
+checksums after writes resume.
 
 ```bash
 docker compose \
   -f docker-compose.prod.yml \
+  -f docker-compose.local.yml \
   -f "$MIGRATION_DIR/rollback.compose.yml" \
-  up -d itemize-stack
+  up -d --no-deps itemize-stack
 ```
 
 Retain the failed container, failed volume, rollback volume, database dump,

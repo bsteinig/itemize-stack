@@ -1,6 +1,7 @@
 # Scripts Directory
 
-This directory contains utility scripts for development, deployment, and maintenance of the Itemize stack.
+This directory contains development utilities and PostgreSQL initialization
+scripts for the Itemize stack.
 
 ## Development Scripts
 
@@ -28,20 +29,23 @@ Commands:
 
 **See also:** [../gateway/README.md](../gateway/README.md)
 
-## Deployment Scripts
+## Production Deployment
 
-### deploy-local.sh
+There is no `deploy-local.sh` helper. Deploy the unified app image and PostgreSQL
+with Docker Compose from the repository root, following
+[Production Deployment](../README.md#production-deployment). That runbook covers
+credentials, Traefik networking, pulling images, updates, and verification.
 
-Deploys production Docker images locally using GitHub Container Registry.
+### postgres/init-extensions.sql
 
-**Usage:**
-```bash
-./scripts/deploy-local.sh
-```
+Mounted by the root production and development Compose files into
+`/docker-entrypoint-initdb.d`. PostgreSQL runs it when initializing an empty
+database volume. It enables `pg_trgm` and attempts optional `pg_textsearch`
+support where available. Schema migrations are separate and run in the app
+container's entrypoint during production startup.
 
-**Requirements:**
-- Docker and Docker Compose
-- GitHub authentication for GHCR (script will prompt)
+Existing PostgreSQL volumes do not rerun initialization scripts automatically;
+external databases must have their required extensions provisioned separately.
 
 ## Production Backups
 
