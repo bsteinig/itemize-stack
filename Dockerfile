@@ -24,7 +24,7 @@ FROM node:20-alpine AS api-builder
 RUN apk add --no-cache python3 make g++ sqlite-dev
 WORKDIR /app
 RUN npm install -g pnpm@10.30.3
-COPY itemize-graphql/package.json itemize-graphql/pnpm-lock.yaml ./
+COPY itemize-graphql/package.json itemize-graphql/pnpm-lock.yaml itemize-graphql/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY itemize-graphql/ .
 RUN pnpm build
