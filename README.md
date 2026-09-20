@@ -304,6 +304,21 @@ user (UID/GID `1001`), and Docker initializes a new empty named volume from that
 directory. Do not replace this with a bind mount unless its root is writable by
 UID/GID `1001`.
 
+### Automated Azure Blob backups
+
+Itemize includes a root-installed cron backup for the bundled PostgreSQL
+database and `itemize-media` volume. It briefly stops the app to capture both
+from the same point in time, restarts the app before uploading, checksums each
+archive with SHA-256, and retains a configurable number of Azure blobs.
+
+```bash
+sudo ./scripts/install_azure.sh
+```
+
+The installer supports daily, weekly, and monthly schedules. See
+[Automated Azure backups](docs/azure-backups.md) for prerequisites, setup,
+verification, retention behavior, and the restore runbook.
+
 ### New installations
 
 No media migration is needed. Starting the production Compose stack creates the
@@ -568,10 +583,10 @@ Retain the failed container, failed volume, rollback volume, database dump,
 image archive, inspect records, and original staged media until recovery is
 verified. Never restore files against a mismatched database state.
 
-### Backup scope and limitation
+### Backup scope
 
 A complete backup must capture both PostgreSQL and the `itemize-media` volume
 from a consistent, quiesced point in time, and restoration tests must verify
-both together. This repository does not currently provide automated cloud
-backup scripts. The workspace ZIP export omits photos, so it is not a complete
-database-and-media backup and cannot replace this operational backup.
+both together. The automated Azure backup does this for the bundled production
+PostgreSQL container. The workspace ZIP export omits photos, so it is not a
+complete database-and-media backup and cannot replace the Azure archive.
