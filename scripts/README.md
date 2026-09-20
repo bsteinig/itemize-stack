@@ -45,16 +45,31 @@ Deploys production Docker images locally using GitHub Container Registry.
 
 ## Production Backups
 
-This directory does not contain automated Azure or other cloud backup scripts.
-In particular, `install_azure.sh`, `backup_azure.sh`, and
-`uninstall_azure.sh` are not available and must not be relied on for recovery.
+### install_azure.sh
 
-A complete production backup must capture PostgreSQL and the `itemize-media`
-volume from the same quiesced point in time. The workspace ZIP export omits
-photos and is not a complete database-and-media backup. See
-[Persistent Media and Backups](../README.md#persistent-media-and-backups) for
-the existing-deployment migration procedure, verification steps, rollback
-guidance, and current backup limitations.
+Installs a root-owned cron job for daily, weekly, or monthly backups to Azure
+Blob Storage. The installer configures Azure credentials, retention, and Docker
+resource names.
+
+```bash
+sudo ./scripts/install_azure.sh
+```
+
+### backup_azure.sh
+
+Creates a consistent PostgreSQL and media snapshot, restarts the app, uploads
+the archive and SHA-256 checksum, and prunes expired remote backups. The
+installer copies this script to `/usr/local/sbin/itemize-backup-azure`; it can
+also be run directly with the documented environment variables.
+
+### uninstall_azure.sh
+
+Removes the installed cron job, root-only credentials, and installed backup
+executable. It deliberately preserves Azure blobs, logs, and failed-upload
+archives.
+
+See [Automated Azure backups](../docs/azure-backups.md) for requirements,
+configuration, verification, failure behavior, and restore instructions.
 
 ## Notes
 
