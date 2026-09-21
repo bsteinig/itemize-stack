@@ -5,7 +5,7 @@ This directory contains the nginx configuration for the **local development prox
 > **Production note:** Production does not use nginx at all. A single unified
 > container (`ghcr.io/bsteinig/itemize-stack`) serves both the API and the built
 > SPA, with Traefik in front for TLS and host routing — see
-> [`docker-compose.prod.yml`](../docker-compose.prod.yml).
+> [Production deployment](../docs/deployment.md).
 
 ## Overview
 
