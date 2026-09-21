@@ -33,6 +33,9 @@ cd itemize-web && pnpm install && cd ..
 
 # Or with verbose output
 ./dev.sh -v
+
+# Explicitly populate local UI development fixtures before starting services
+./dev.sh --seed
 ```
 
 This will:
@@ -42,6 +45,52 @@ This will:
 4. Start the nginx proxy
 
 Access the app at: http://localhost:9090
+
+### Local UI development fixtures
+
+The development fixture workflow populates a migrated local PostgreSQL database
+with deterministic, interconnected inventory data. It uses the real Better Auth,
+GraphQL, workspace, permission, metadata, history, image, and mutation paths; the
+frontend does not switch to mocks or fixture-specific runtime behavior.
+
+Run the seed directly when the development database is already available:
+
+```bash
+pnpm --dir itemize-graphql db:seed:dev
+```
+
+Or pass `--seed` to `dev.sh` to run it after PostgreSQL is healthy and migrations
+have completed:
+
+```bash
+./dev.sh --seed
+```
+
+Sign in at http://localhost:9090 with:
+
+| Field | Development fixture value |
+| --- | --- |
+| Email | `ui-dev@itemize.test` |
+| Password | `Itemize-Local-UI-Only!` |
+
+The fixture includes a populated **Home Workshop** workspace and an **Empty
+Workspace** for real empty-state and workspace-switching coverage. Re-running
+the ordinary seed creates or repairs missing fixture records without duplicating
+them and preserves existing fixture edits and unrelated local data.
+
+To restore only the records and relationships owned by the fixture manifest to
+their documented baseline, use:
+
+```bash
+pnpm --dir itemize-graphql db:seed:dev -- --refresh
+```
+
+Refresh does not reset the database or delete developer-created records, even
+when they live in a fixture workspace. The command refuses production,
+non-development, remote, ambiguous, or overridden database targets before
+writing, and prints only a credential-free target summary. Fixture credentials
+and data are strictly for local development and must never be copied into a
+production database.
 
 **Manual setup (alternative):**
 
