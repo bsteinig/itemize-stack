@@ -157,6 +157,12 @@ to start if they fail. PostgreSQL initialization scripts under
 `scripts/postgres/` run only when Docker initializes an empty database volume;
 they provision `pg_trgm` and optional `pg_textsearch` support.
 
+The migration history is append-only. Do not regenerate, squash, or change the
+timestamp of a migration after an image containing it has been deployed.
+Drizzle decides which PostgreSQL migrations to run from those timestamps, so a
+rewritten baseline can be treated as new and collide with tables that the
+earlier baseline already created.
+
 Verify:
 
 1. The public HTTPS URL loads and login works.
@@ -189,6 +195,23 @@ mount is writable and traversable by UID/GID `1001`.
 
 Never run `docker compose down -v` during routine maintenance or upgrades. It
 deletes Compose-managed volumes, including the bundled database.
+
+The PostgreSQL container and image names do not preserve database state. The
+`postgres-data` volume does. Recreating either container with the same Compose
+project reattaches that volume by design. If startup reports that a relation
+already exists, inspect the migration ledger and volume mapping before deleting
+anything:
+
+```bash
+docker inspect itemize-postgres \
+  --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}} -> {{.Destination}}{{end}}{{end}}'
+docker exec itemize-postgres psql -U "${POSTGRES_USER:-itemize}" \
+  -d "${POSTGRES_DB:-itemize}" \
+  -c 'TABLE drizzle.__drizzle_migrations;'
+```
+
+Only remove the database volume when the installation is intentionally being
+reset and its data is confirmed disposable.
 
 ### Migrating an older installation
 
