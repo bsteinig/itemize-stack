@@ -72,6 +72,8 @@ Variables read from `.env`:
 | `BETTER_AUTH_SECRET` | Insecure placeholder | Authentication secret; minimum 32 characters |
 | `BETTER_AUTH_URL` | `https://itemize.oceanus.sh` | Public application origin |
 | `ENABLE_GRAPHIQL` | `false` | Enables `/graphiql` |
+| `IMAGE_INGESTION_ENABLED` | `false` | Explicit image-ingestion enablement flag |
+| `GOOGLE_API_KEY` | Empty | Google API credential required for active ingestion |
 
 Changing `POSTGRES_PASSWORD` in `.env` does not rotate the password in an
 existing PostgreSQL volume. Rotate it in PostgreSQL as a separate operation.
@@ -88,9 +90,61 @@ because they are added to `.env`:
 | Traefik entrypoint | `https` | Override the router label |
 | Traefik certificate resolver | `cloudflare` | Override the router label |
 
-Pass optional application settings such as `GOOGLE_API_KEY` through the app
-service's `environment` in the local Compose override. Reference secrets from
-`.env`; do not embed them in YAML.
+### Image ingestion
+
+Image ingestion is disabled by default. An active production deployment
+requires both of these root `.env` values:
+
+```dotenv
+IMAGE_INGESTION_ENABLED=true
+GOOGLE_API_KEY=replace-with-an-operator-supplied-key
+```
+
+`docker-compose.prod.yml` interpolates both values into the app service, so
+setting them in the root `.env` is sufficient; no Compose override is required.
+Keep the real key only in the protected `.env`. Do not embed it in YAML, commit
+it, print it while inspecting the rendered Compose configuration, or include it
+in support output.
+
+Enablement is fail-closed. If `IMAGE_INGESTION_ENABLED=true` while
+`GOOGLE_API_KEY` is empty, the app rejects its startup configuration and the
+container does not become ready. Correct `.env`, then recreate the app container;
+do not bypass the validation with a placeholder key.
+
+After signing in to the deployed application, open that page's browser
+developer console and run:
+
+```js
+await fetch("/api/ingest/capability").then(async (response) => ({
+  status: response.status,
+  body: await response.json(),
+}));
+```
+
+The authenticated `GET /api/ingest/capability` request returns status `200` with
+`{ enabled, ready, reasons }`. An active, correctly configured deployment has
+`enabled: true`, `ready: true`, and an empty `reasons` array. When ingestion is
+intentionally disabled, the response identifies that state through the same
+fields. A `401` response means the request did not carry the signed-in session.
+
+### Image-ingestion request duration
+
+The synchronous ingestion pipeline is expected to take 10-28 seconds. No proxy
+timeout adjustment is required for the checked-in stack:
+
+- Production adds no Traefik timeout middleware. Traefik's default response
+  write timeout is `0s` (unlimited), so backend processing up to 28 seconds is
+  not cut off while waiting for the response. Its 60-second request-read
+  timeout applies while reading the incoming request, not after the upload has
+  been received.
+- The local nginx proxy does not override `proxy_read_timeout`; nginx's
+  60-second default exceeds the 28-second pipeline maximum.
+
+If a deployment adds an external load balancer, CDN, custom Traefik static
+configuration, or Compose override, verify its request and upstream response
+timeouts are greater than 28 seconds. A 30-second limit has too little operating
+margin; use at least 60 seconds. Verify through the public HTTPS route with an
+authenticated ingestion request, not by calling the app container directly.
 
 ## Connect Traefik
 
@@ -169,7 +223,10 @@ Verify:
 2. An inventory query succeeds.
 3. A nested frontend URL works after a browser refresh.
 4. A new image uploads and can be loaded.
-5. The persistent media mount is present:
+5. If image ingestion is enabled, its authenticated capability response reports
+   `enabled: true`, `ready: true`, and no reasons, and a representative ingestion
+   completes through the public HTTPS route without a proxy timeout.
+6. The persistent media mount is present:
 
    ```bash
    docker inspect itemize-stack \
