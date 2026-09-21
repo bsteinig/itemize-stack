@@ -189,6 +189,8 @@ Compose reads these variables from the root `.env` or exported shell environment
 | `BETTER_AUTH_SECRET` | (insecure placeholder) | Set a unique authentication secret of at least 32 characters |
 | `BETTER_AUTH_URL` | `https://itemize.oceanus.sh` | Public HTTPS origin shared by the app and API |
 | `ENABLE_GRAPHIQL` | `false` | Expose the GraphiQL UI at `/graphiql` |
+| `IMAGE_INGESTION_ENABLED` | `false` | Explicitly enables image ingestion when set to `true` |
+| `GOOGLE_API_KEY` | empty | Google API credential required when image ingestion is enabled |
 
 The following values are **fixed in the base Compose file or image**, not
 overridden merely by adding them to `.env`:
@@ -201,10 +203,34 @@ overridden merely by adding them to `.env`:
 | `STATIC_ROOT` | `/app/public` (image) | Leave unchanged for the bundled React frontend |
 | Traefik host / entrypoint / certificate resolver | `itemize.oceanus.sh` / `https` / `cloudflare` | Override labels to match your existing Traefik configuration |
 
-Other backend settings, such as `GOOGLE_API_KEY` for image extraction, are not
-passed through by the base Compose file. If needed, add them to the app service's
-`environment` in your override, referencing values from `.env` rather than
-embedding secrets in YAML.
+Image ingestion is fail-closed and disabled by default. To activate it, set both
+values in the root `.env`:
+
+```dotenv
+IMAGE_INGESTION_ENABLED=true
+GOOGLE_API_KEY=replace-with-an-operator-supplied-key
+```
+
+The base Compose file passes both values to the app container, so no local
+override is needed and the key must not be embedded in Compose YAML or committed.
+When `IMAGE_INGESTION_ENABLED=true` but `GOOGLE_API_KEY` is empty, application
+startup fails with a configuration error instead of serving ingestion requests
+in a partially configured state.
+
+After signing in to the deployed application, verify the authenticated
+capability endpoint from that page's browser developer console:
+
+```js
+await fetch("/api/ingest/capability").then(async (response) => ({
+  status: response.status,
+  body: await response.json(),
+}));
+```
+
+A successful request returns status `200` and a body shaped as
+`{ enabled, ready, reasons }`. For an active deployment, both booleans must be
+`true` and `reasons` must be empty. A `401` response means the request did not
+include the signed-in session.
 
 ### Connect your existing Traefik
 
