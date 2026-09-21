@@ -70,6 +70,12 @@ See [gateway/README.md](gateway/README.md) for detailed proxy documentation.
 
 ## Production Deployment
 
+The canonical, current production runbook is
+[`docs/deployment.md`](docs/deployment.md). It covers the unified
+`ghcr.io/bsteinig/itemize-stack` image, Traefik shared-network setup,
+PostgreSQL and media volumes, first deployment, upgrades, external databases,
+backups, and rollback.
+
 Production runs a **single unified app container** (`ghcr.io/bsteinig/itemize-stack`) behind Traefik. The Fastify server handles the API and also serves the built SPA (with an `index.html` fallback for client-side routes) — there is no nginx anywhere in the production stack.
 
 - Same-origin frontend and API (no separate frontend URL or container)

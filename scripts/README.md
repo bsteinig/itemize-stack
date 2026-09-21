@@ -33,7 +33,7 @@ Commands:
 
 There is no `deploy-local.sh` helper. Deploy the unified app image and PostgreSQL
 with Docker Compose from the repository root, following
-[Production Deployment](../README.md#production-deployment). That runbook covers
+[Production deployment](../docs/deployment.md). That runbook covers
 credentials, Traefik networking, pulling images, updates, and verification.
 
 ### postgres/init-extensions.sql
