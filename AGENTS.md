@@ -1,207 +1,154 @@
-# AGENTS.md - Itemize Stack
+# Working on Itemize
 
-This document provides guidelines for AI coding agents working in this repository.
+Itemize is a workspace-scoped personal inventory application. It tracks items,
+categories, locations, tags, nested containment, and images. Use this guide for
+repository-specific working rules; inspect the implementation before assuming a
+feature or workflow behaves as described in older documents.
 
-## Project Overview
+## Repository Boundaries
 
-Itemize is a personal inventory management application with three core entities:
-- **Item**: Physical objects with metadata, nesting (max 5 levels), and optional RFID/NFC tagging
-- **Category**: Defines metadata schemas that Items inherit
-- **Location**: Physical storage context for Items
+This is a stack repository with two Git submodules, not a single pnpm workspace.
+The submodules have independent histories, dependencies, and lockfiles.
 
-## Repository Structure
+| Location | Responsibility |
+| --- | --- |
+| [itemize-graphql/](itemize-graphql/) | Fastify/Mercurius API, authentication, PostgreSQL persistence, media processing |
+| [itemize-web/](itemize-web/) | React/Vite client, TanStack Router and Query, UI components |
+| [dev.sh](dev.sh), [gateway/](gateway/) | Local service orchestration and nginx proxy |
+| [Dockerfile](Dockerfile), [docker-compose.prod.yml](docker-compose.prod.yml) | Unified production image and deployment |
+| [scripts/](scripts/) | Proxy, installation, backup, and maintenance utilities |
+| [docs/context/](docs/context/) | Product, design, and technical context |
 
-```
-itemize-stack/
-├── itemize-graphql/    # Backend: Fastify + Mercurius GraphQL server
-├── itemize-web/        # Frontend: Vite + React + TanStack Router
-├── gateway/            # Nginx config for the local dev proxy (prod routing is via Traefik labels)
-├── scripts/            # Dev/deploy utility scripts
-└── context/            # Design documents (authoritative requirements)
-```
+- Inspect Git status in the stack and each submodule you will touch. Preserve
+  unrelated changes, including existing submodule pointer changes.
+- Run package commands from the owning submodule, or use `pnpm --dir` as below.
+  Install dependencies there; do not create a root package manifest or lockfile.
+- For an explicitly requested commit, commit application changes in their owning
+  submodule before updating the stack's pointer. Do not commit or advance pointers
+  as an incidental part of an edit.
+- Read any more-specific instructions in the area being changed. Keep changes
+  scoped, identify files before editing, and make a short plan for nontrivial work.
 
-## Build, Lint, and Test Commands
+## Sources of Truth
 
-** When Developing, assume dev server is started via `./dev.sh` from repo root. **
+- Use package manifests, configuration, and current code to establish executable
+  behavior. Existing documentation and generated project summaries can lag behind.
+- Use [docs/context/itemize_product_vision.md](docs/context/itemize_product_vision.md),
+  [docs/context/itemize_design_doc.md](docs/context/itemize_design_doc.md), and
+  [docs/context/itemize_brand_identity.md](docs/context/itemize_brand_identity.md)
+  for product and design intent. Surface conflicts with the implementation rather
+  than silently expanding scope to reconcile them.
+- See [README.md](README.md) for setup and production operations,
+  [gateway/README.md](gateway/README.md) for the development proxy, and
+  [scripts/README.md](scripts/README.md) for maintenance scripts.
+- Refer to each package's ESLint, Prettier, and TypeScript configuration instead
+  of copying formatting rules into new configuration. Follow nearby naming and
+  module patterns.
 
-### Backend (itemize-graphql/)
+## Development and Verification
 
-```bash
-# Development
-pnpm dev                    # Start dev server with hot reload
+Local development requires Node.js 22.12+, pnpm, Docker with Compose, and nginx.
+The backend pins pnpm in its [package.json](itemize-graphql/package.json).
+Install dependencies separately with `pnpm --dir itemize-graphql install` and
+`pnpm --dir itemize-web install` when needed.
 
-# Build
-pnpm build                  # TypeScript compile
+Assume the user already runs `./dev.sh`. Check before starting duplicate services
+or restarting anything. The script starts PostgreSQL, applies migrations, starts
+the API and Vite, runs a GraphQL code-generation watcher, and starts the proxy at
+http://localhost:9090. `./dev.sh -v` streams logs; otherwise inspect `logs/`.
+Stopping the script leaves PostgreSQL running.
 
-# Lint & Format
-pnpm lint                   # Run ESLint
-pnpm lint:fix               # Auto-fix lint issues
-pnpm format                 # Format with Prettier
-pnpm format:check           # Check formatting
+Commands below run from the stack root:
 
-# Testing
-pnpm test                   # Run all tests
-pnpm test:watch             # Watch mode
-pnpm test:unit              # Run unit tests only
-pnpm test:integration       # Run integration tests only
-pnpm test:coverage          # Run with coverage
+| Purpose | Backend | Frontend |
+| --- | --- | --- |
+| Build and typecheck | `pnpm --dir itemize-graphql build` | `pnpm --dir itemize-web build` |
+| Lint | `pnpm --dir itemize-graphql lint` | `pnpm --dir itemize-web lint` |
+| Check source formatting | `pnpm --dir itemize-graphql format:check` | `pnpm --dir itemize-web format:check` |
+| All tests, single run | `pnpm --dir itemize-graphql test` | `pnpm --dir itemize-web test` |
+| Unit tests | `pnpm --dir itemize-graphql test:unit` | Use a focused Vitest path |
+| Integration tests | `pnpm --dir itemize-graphql test:integration` | Use a focused Vitest path |
 
-# Run a single test file
-pnpm vitest run tests/unit/search.test.ts
-pnpm vitest run tests/unit/repo/users.test.ts
+- Start validation with the smallest relevant check, for example
+  `pnpm --dir itemize-graphql exec vitest run tests/unit/search.test.ts`.
+  Use `pnpm --dir itemize-web exec vitest run <test-path>` for frontend tests.
+- Reuse nearby tests and fixtures. Backend database helpers live in
+  [tests/helpers/database.ts](itemize-graphql/tests/helpers/database.ts);
+  they use in-memory SQLite with adapted PostgreSQL migrations. Passing these
+  tests does not validate PostgreSQL-specific SQL, extensions, or migration
+  behavior; verify those against an isolated PostgreSQL database when relevant.
+  Frontend Vitest uses jsdom through [vite.config.ts](itemize-web/vite.config.ts).
+- For application changes, run the affected package's build and appropriate
+  tests/lint. For UI behavior, also exercise the changed flow in the browser.
+  For documentation-only changes, verify paths, commands, and claims instead.
+- Run formatters on changed files, not entire packages as incidental cleanup.
+- Report what changed, checks actually run, and any blockers or remaining gaps.
+  Do not claim success for unavailable or skipped checks.
 
-# Run tests matching a pattern
-pnpm vitest run -t "should find items by exact name"
+## Backend Working Rules
 
-# Database
-pnpm db:generate            # Generate migrations after schema changes
-pnpm db:migrate             # Apply migrations
-```
+- GraphQL schema and resolvers live in [src/graphql/](itemize-graphql/src/graphql/).
+  Keep database access in [src/repo/](itemize-graphql/src/repo/), request batching
+  in [src/loaders/](itemize-graphql/src/loaders/), and service workflows in
+  [src/services/](itemize-graphql/src/services/). HTTP endpoints live in
+  [src/routes/](itemize-graphql/src/routes/).
+- Use ESM imports with `.js` extensions. Reuse validation in
+  [src/validation/schemas.ts](itemize-graphql/src/validation/schemas.ts).
+- Preserve authentication and workspace authorization at API boundaries. Scope
+  inventory reads and writes to the authorized workspace, including related IDs,
+  nested entities, bulk operations, and media access. A client-provided ID is not
+  proof of access.
+- Preserve soft-delete filtering and restore behavior for entities that support
+  it. Avoid blanket assumptions about every table having the same lifecycle.
+- Reuse DataLoaders for relationship resolution and preserve pagination and query
+  bounds. See [the query worklog](docs/context/unbounded-queries-worklog.md) when
+  changing list or search behavior.
+- Database schema changes belong in [src/db/schema.ts](itemize-graphql/src/db/schema.ts)
+  with generated migrations in [drizzle/](itemize-graphql/drizzle/). Generate with
+  `pnpm --dir itemize-graphql db:generate`, review the SQL and metadata, and apply
+  with `pnpm --dir itemize-graphql db:migrate` only against the intended database.
+  Do not rewrite previously applied migrations to change an existing database.
 
-### Frontend (itemize-web/)
+## Frontend Working Rules
 
-```bash
-# Development
-pnpm dev                    # Start Vite dev server
+- Follow the existing React, TanStack, Tailwind, and shadcn/Radix patterns. Use
+  `@/` imports and shared primitives in [src/components/ui/](itemize-web/src/components/ui/).
+  Keep product copy calm, capable, and precise; preserve the existing visual language.
+- Edit route files in [src/routes/](itemize-web/src/routes/), not the generated
+  [src/routeTree.gen.ts](itemize-web/src/routeTree.gen.ts). Authenticated application
+  routes live under `_app/`; public authentication routes live under `_auth/`.
+- Keep data fetching and mutations in the existing domain hooks. Use
+  [src/lib/query-keys.ts](itemize-web/src/lib/query-keys.ts) and
+  [src/lib/invalidation-registry.ts](itemize-web/src/lib/invalidation-registry.ts)
+  rather than inventing query keys or ad hoc invalidation paths. Reuse
+  `useBulkMutation` for workflows that already use bulk creation.
+- Reuse shared entity and asset types from
+  [src/types/base-entity.ts](itemize-web/src/types/base-entity.ts), rather than
+  creating competing definitions.
+- Coordinate API changes with the frontend operations and types. Inspect
+  [codegen.ts](itemize-web/codegen.ts) before regenerating artifacts; the dev script
+  already runs its watcher. It reads the live schema at
+  `http://localhost:3000/graphql` and documents in `src/**/*.{ts,tsx}`, then writes
+  client artifacts under [src/graphql/](itemize-web/src/graphql/) and
+  [schema.graphql](itemize-web/schema.graphql). Change source operations and the
+  backend schema, not generated output. With the API running, a one-shot run is
+  `pnpm --dir itemize-web exec graphql-codegen --config codegen.ts`.
 
-# Build
-pnpm build                  # Build for production
+## Operational Safety
 
-# Lint & Format
-pnpm lint                   # Run ESLint
-pnpm lint:fix               # Auto-fix lint issues
-pnpm format                 # Format with Prettier
-
-# Testing
-pnpm test                   # Run all tests
-```
-
-### Full Stack Development
-
-```bash
-# Recommended: Use the dev script from repo root
-./dev.sh                    # Starts Postgres, backend, frontend, and nginx proxy
-./dev.sh -v                 # Verbose output
-
-# Access at http://localhost:9090
-```
-
-## Code Style Guidelines
-
-### Naming Conventions
-
-**Backend (TypeScript):**
-- Files: `kebab-case.ts` (e.g., `user-preferences.ts`)
-- Functions: `camelCase` (e.g., `findItemById`, `createItem`)
-- Types/Interfaces: `PascalCase` (e.g., `Item`, `NewItem`)
-- Constants: `SCREAMING_SNAKE_CASE` for true constants
-- Database tables: `snake_case` (e.g., `user_preferences`)
-- GraphQL types: `PascalCase`, fields: `camelCase`
-
-**Frontend (React/TypeScript):**
-- Files: `kebab-case.tsx` (e.g., `item-drawer.tsx`)
-- Components: `PascalCase` (e.g., `ItemDrawer`)
-- Functions/Hooks: `camelCase` (e.g., `useCurrentWorkspace`)
-- CSS: Tailwind utilities only, no custom classes
-
-### Import Conventions
-
-**Backend (ES Modules - use `.js` extension):**
-```typescript
-// External dependencies first
-import Fastify from "fastify";
-import { eq } from "drizzle-orm";
-
-// Internal imports with .js extension
-import { getDb } from "../db/index.js";
-import { items, type Item } from "../db/schema.js";
-```
-
-**Frontend (use `@/` alias):**
-```typescript
-// React/external dependencies first
-import * as React from "react";
-import { createFileRoute } from "@tanstack/react-router";
-
-// Internal imports with @ alias
-import { Card, CardContent } from "@/components/ui/card";
-import type { Item } from "@/data/items";
-```
-
-### Formatting (Prettier)
-
-Both projects use similar Prettier configs:
-- Semicolons: required
-- Single quotes: yes
-- Trailing commas: `es5`
-- Tab width: 2 spaces
-- Arrow parens: `always` (backend) / `avoid` (frontend)
-
-### TypeScript
-
-- Strict mode enabled in both projects
-- Target: ES2022
-- Backend: `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`
-- Frontend: Uses bundler module resolution with `@/` path alias
-- Unused vars: Prefix with `_` to ignore (e.g., `_unusedParam`)
-
-### Shared Types (Frontend)
-
-Use centralized type definitions from `src/types/base-entity.ts`. Do not create local union types.
-
-**EntityType** - Use for entity type discrimination:
-```typescript
-import { EntityType } from '@/types/base-entity';
-
-// As a type annotation
-const type: EntityType = 'item';  // string literals work
-
-// As enum-like values
-if (type === EntityType.category) { ... }
-```
-
-**Asset** - Use for asset type discrimination (icon, color, emoji):
-```typescript
-import { Asset } from '@/types/base-entity';
-```
-
-### Error Handling
-
-- Use Zod for validation schemas (`src/validation/schemas.ts`)
-- Repository functions return typed results
-- Soft deletion: All entities have `deleted` (boolean) and `deleted_at` (timestamp)
-- Queries filter out deleted records by default
-
-### Testing Conventions
-
-- Test files: `*.test.ts` in `tests/unit/` or `tests/integration/`
-- Use `describe` and `it` blocks from Vitest
-- Use test helpers from `tests/helpers/database.ts`:
-  ```typescript
-  import { useDatabaseTest, createTestUser, createTestWorkspace } from "../../helpers/database.js";
-  
-  describe("Feature", () => {
-    useDatabaseTest();  // Sets up clean database per test
-    
-    it("should do something", async () => {
-      const { user } = await createTestUser({ email: "test@example.com" });
-      // ... test logic
-    });
-  });
-  ```
-
-## Operating Principles
-
-1. **Plan then Execute**: For non-trivial changes, create a plan before editing code
-2. **Follow design docs**: Treat `context/` documents as authoritative requirements
-3. **Definition of Done**: Code compiles, tests pass, UX matches design
-4. **Minimize scope**: Prefer small, reviewable increments
-5. **Be explicit**: List files to touch before editing, summarize changes after
-
-## Key Architecture Notes
-
-- Multi-tenancy: All entities belong to a `workspace_id`
-- DataLoaders: Used for efficient GraphQL resolution (`src/loaders/`)
-- Repository pattern: Data access in `src/repo/`
-- Authentication: Better Auth with Argon2 password hashing
-- Database: PostgreSQL with Drizzle ORM
+- Production uses the root Dockerfile: one Fastify application container serves
+  the API and built SPA behind Traefik, alongside PostgreSQL. nginx is for local
+  development, not the root production stack. Check the root
+  [CI workflow](.github/workflows/ci-cd.yml) when changing image builds.
+- Preserve same-origin API/auth behavior. Do not bake a development API URL into
+  the production frontend or introduce a separate frontend deployment implicitly.
+- Do not run `./dev.sh --reset-db`, `db:clean`, volume deletion, or destructive
+  migration/restore commands without explicit authorization. Starting the dev
+  stack also applies migrations; it is not a read-only verification step.
+- Never overwrite existing environment files, expose credentials in logs, or use
+  real user data as disposable fixtures. Consult
+  [src/env.ts](itemize-graphql/src/env.ts) and [.env.example](.env.example) for settings.
+- Database and uploaded media must be preserved together. Before deployment or
+  backup changes, read the persistent-media and upgrade guidance in
+  [README.md](README.md) and [docs/azure-backups.md](docs/azure-backups.md).
+  Preserve the Compose project name and existing volume mappings.
