@@ -9,10 +9,12 @@ mkdir -p logs
 
 VERBOSE=false
 RESET_DB=false
+SEED_DEV=false
 
 usage() {
-  echo "Usage: $0 [-v|--verbose] [--reset-db]"
+  echo "Usage: $0 [-v|--verbose] [--seed] [--reset-db]"
   echo "  -v, --verbose  Stream all output to terminal instead of log files"
+  echo "  --seed         Populate deterministic local UI development fixtures"
   echo "  --reset-db     Drop and recreate the dev database (destroys all data)"
   exit 0
 }
@@ -28,6 +30,10 @@ while [[ $# -gt 0 ]]; do
       RESET_DB=true
       shift
       ;;
+    --seed)
+      SEED_DEV=true
+      shift
+      ;;
     -h|--help)
       usage
       ;;
@@ -38,7 +44,24 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if $SEED_DEV && $RESET_DB; then
+  echo "Error: --seed cannot be combined with --reset-db."
+  echo "Run the commands separately so destructive reset behavior remains explicit."
+  exit 1
+fi
+
 pids=()
+
+preflight_seed() {
+  if ! $SEED_DEV; then
+    return
+  fi
+
+  export DATABASE_URL="postgresql://itemize:itemize@localhost:5432/itemize"
+  echo "Validating development fixture target..."
+  NODE_ENV="${NODE_ENV:-development}" \
+    pnpm --dir itemize-graphql db:seed:dev -- --preflight
+}
 
 # Reset the database by dropping and recreating the volume
 reset_db() {
@@ -88,6 +111,12 @@ start_postgres() {
   echo "Running database migrations..."
   export DATABASE_URL="postgresql://itemize:itemize@localhost:5432/itemize"
   (cd itemize-graphql && pnpm db:migrate)
+
+  if $SEED_DEV; then
+    echo "Seeding local UI development fixtures..."
+    NODE_ENV="${NODE_ENV:-development}" \
+      pnpm --dir itemize-graphql db:seed:dev
+  fi
 }
 
 start_services() {
@@ -162,6 +191,8 @@ cleanup() {
 }
 
 trap cleanup INT TERM
+
+preflight_seed
 
 # Reset DB if requested
 if $RESET_DB; then
