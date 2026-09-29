@@ -74,6 +74,7 @@ Variables read from `.env`:
 | `ENABLE_GRAPHIQL` | `false` | Enables `/graphiql` |
 | `IMAGE_INGESTION_ENABLED` | `false` | Explicit image-ingestion enablement flag |
 | `GOOGLE_API_KEY` | Empty | Google API credential required for active ingestion |
+| `GOOGLE_AI_MODEL` | `gemini-3.5-flash-lite` | Low-cost extraction model; optionally set `gemini-3.8-flash` after quality evaluation |
 
 Changing `POSTGRES_PASSWORD` in `.env` does not rotate the password in an
 existing PostgreSQL volume. Rotate it in PostgreSQL as a separate operation.
@@ -98,9 +99,10 @@ requires both of these root `.env` values:
 ```dotenv
 IMAGE_INGESTION_ENABLED=true
 GOOGLE_API_KEY=replace-with-an-operator-supplied-key
+GOOGLE_AI_MODEL=gemini-3.5-flash-lite
 ```
 
-`docker-compose.prod.yml` interpolates both values into the app service, so
+`docker-compose.prod.yml` interpolates these values into the app service, so
 setting them in the root `.env` is sufficient; no Compose override is required.
 Keep the real key only in the protected `.env`. Do not embed it in YAML, commit
 it, print it while inspecting the rendered Compose configuration, or include it
@@ -110,6 +112,14 @@ Enablement is fail-closed. If `IMAGE_INGESTION_ENABLED=true` while
 `GOOGLE_API_KEY` is empty, the app rejects its startup configuration and the
 container does not become ready. Correct `.env`, then recreate the app container;
 do not bypass the validation with a placeholder key.
+
+The default `gemini-3.5-flash-lite` model is Google's stable low-cost
+multimodal option for simple structured extraction. Use
+`GOOGLE_AI_MODEL=gemini-3.8-flash` only after representative inventory photos
+show a material quality improvement worth the higher token price. The current
+integration continues to use the fully supported `generateContent` API through
+the Vercel AI SDK; adopting the Interactions API is not required for this
+stateless two-pass pipeline.
 
 After signing in to the deployed application, open that page's browser
 developer console and run:

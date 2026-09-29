@@ -191,6 +191,7 @@ Compose reads these variables from the root `.env` or exported shell environment
 | `ENABLE_GRAPHIQL` | `false` | Expose the GraphiQL UI at `/graphiql` |
 | `IMAGE_INGESTION_ENABLED` | `false` | Explicitly enables image ingestion when set to `true` |
 | `GOOGLE_API_KEY` | empty | Google API credential required when image ingestion is enabled |
+| `GOOGLE_AI_MODEL` | `gemini-3.5-flash-lite` | Low-cost extraction model; optionally set `gemini-3.8-flash` for higher-quality evaluation |
 
 The following values are **fixed in the base Compose file or image**, not
 overridden merely by adding them to `.env`:
@@ -209,13 +210,20 @@ values in the root `.env`:
 ```dotenv
 IMAGE_INGESTION_ENABLED=true
 GOOGLE_API_KEY=replace-with-an-operator-supplied-key
+GOOGLE_AI_MODEL=gemini-3.5-flash-lite
 ```
 
-The base Compose file passes both values to the app container, so no local
+The base Compose file passes these values to the app container, so no local
 override is needed and the key must not be embedded in Compose YAML or committed.
 When `IMAGE_INGESTION_ENABLED=true` but `GOOGLE_API_KEY` is empty, application
 startup fails with a configuration error instead of serving ingestion requests
 in a partially configured state.
+
+`gemini-3.5-flash-lite` is the default because Google positions it for
+low-cost multimodal data extraction. If representative inventory photos do not
+meet the required identification or bounding-box quality, set
+`GOOGLE_AI_MODEL=gemini-3.8-flash` and compare results before adopting the more
+expensive model.
 
 After signing in to the deployed application, verify the authenticated
 capability endpoint from that page's browser developer console:
