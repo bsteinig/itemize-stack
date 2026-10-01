@@ -240,6 +240,16 @@ A successful request returns status `200` and a body shaped as
 `true` and `reasons` must be empty. A `401` response means the request did not
 include the signed-in session.
 
+"Check with photo" (reconciling a location or container against one photo) uses
+the same ingestion configuration and capability check; no additional setting is
+required.
+
+Printed scan labels encode the browser origin at print time followed by
+`/t/<code>`, for example `https://itemize.oceanus.sh/t/QTGRXSXA`. Keep the
+public origin stable, or reprint labels after changing it. Scan codes are stored
+in the database, so they survive backups and restores together with the items
+and locations they identify.
+
 ### Connect your existing Traefik
 
 The base Compose file creates a private stack network; it does not attach

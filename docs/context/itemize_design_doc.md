@@ -77,8 +77,45 @@ Example: Scan a storage tote and instantly see all contents, including small par
 
 ### Linking Physical Identifiers
 
-* Items can be linked to an RFID, NFC, or QR tag.
-* Scanning opens the Item page or a quick view.
+* Items and Locations can have a short, workspace-unique scan code, generated on
+  first use. Printable QR labels encode `<origin>/t/<code>`; future RFID or NFC
+  tags can carry the same URL.
+* Scanning opens a scan view for the place (a Location, or a container Item)
+  rather than the full object page. It lists what is recorded there and offers
+  one-tap actions: confirm everything is still here, mark an item as not
+  there, or move another item here.
+* Scanning while signed out returns to the scan view after sign-in.
+
+### Location Freshness
+
+Inventories drift as things move without being recorded. Itemize cannot track
+objects live, so it records how recently each Item's placement was confirmed and
+makes reconfirming cheap.
+
+* Each Item stores `lastVerifiedAt`/`lastVerifiedBy`, a `locationStatus`
+  (`present` or `missing`), and `missingSince`.
+* Creating an Item, moving it (Location or parent), confirming it ("Still
+  here"), or accepting it in a photo check updates `lastVerifiedAt` and clears
+  `missing`. "Not there" marks it `missing` without changing its recorded place.
+* The UI presents a freshness state: **Recently confirmed** (under 30 days),
+  **Not confirmed lately** (under 180 days), **Location unconfirmed**, or
+  **Missing**. Freshness is advisory; it never moves or hides Items.
+* Missing Items appear on the dashboard and can be filtered in the Items list.
+
+### Check with Photo
+
+A photo check reconciles one Location or container Item against a single
+photograph, reusing the image ingestion pipeline.
+
+* Detected objects are matched against Items recorded in that place and
+  elsewhere in the workspace. The review groups results as *Confirmed here*,
+  *Moved here* (recorded elsewhere), *Not in your inventory here* (new, or a
+  possible match to choose), and *Not seen* (recorded here but not detected).
+* Nothing changes until the user accepts a row. Accepting confirms, relocates,
+  or creates the Item; accepting a *Not seen* row marks it missing. *Accept all*
+  never marks Items missing, and ambiguous matches must be resolved first.
+* Entry points: the Location and Item "More actions" menus, the contents cards
+  on those pages, and the scan view.
 
 ### Check-In/Check-Out
 
@@ -94,6 +131,7 @@ Example: Scan a storage tote and instantly see all contents, including small par
   * Metadata edits
   * Moves (parent/child changes)
   * Location changes
+  * Location confirmations and missing reports
 
 (Category schema changes are not tracked in history.)
 
