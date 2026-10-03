@@ -117,6 +117,59 @@ pnpm dev
 
 See [gateway/README.md](gateway/README.md) for detailed proxy documentation.
 
+## Mobile checkout and return reminders
+
+Items can be checked out from the phone inventory list, item details, or the
+quick-edit drawer. **Checked out** shows your active checkouts or the whole
+workspace. Checkout applies to the whole item record, not part of its quantity
+or its contents, and does not change location, containment, or missing/found
+status. Owners and workspace admins can check out; the checkout user and admins
+can return or change the expected return time. Viewers cannot change custody.
+
+Return dates are optional. Dates entered on a phone use its local time zone and
+are stored as UTC instants. Reminders require an explicit selection and a return
+time. The durable **Notifications** page is separate from the transient activity
+inbox: reminders survive reloads and server restarts. Returning, rescheduling,
+reading a reminder, or losing workspace access prevents pending push delivery
+when the worker next revalidates it. Push is best-effort, not an alarm or
+guaranteed delivery service.
+
+Itemize is an **online-first PWA**: install it from your browser, or on iPhone
+and iPad use **Share → Add to Home Screen**. Installation does not grant
+notification permission. iOS/iPadOS Web Push requires version 16.4 or later and
+opening the installed Home Screen app before enabling notifications. HTTPS is
+required outside localhost; a phone visiting a LAN HTTP address cannot use these
+capabilities. Offline navigation shows a reconnect screen. The service worker
+does not cache authenticated pages, inventory, media, or API responses, and
+offline edits are not queued. An available update waits for explicit reload
+confirmation.
+
+Reminders default off. See [push configuration](docs/deployment.md#return-reminders-and-web-push)
+for server enablement and VAPID key handling. Workspace exports use format 1.3
+to preserve checkout history; imports assign checkout actors to the importing
+user and never import notification schedules or device subscriptions.
+
+Daily/weekly inventory digests, offline mutations, lending to non-users, and
+automatic checkout of container contents remain follow-on work.
+
+Checkout integration tests require an already migrated, isolated PostgreSQL
+database on localhost whose name ends in `_verify`:
+
+```bash
+TEST_POSTGRES_URL="<isolated PostgreSQL connection string>" \
+  pnpm --dir itemize-graphql exec vitest run tests/integration/postgres/checkouts.test.ts
+
+pnpm --dir itemize-web exec vitest run \
+  src/components/items/checkout-control.test.tsx \
+  src/components/items/mobile-inventory-list.test.tsx \
+  src/hooks/items/use-checkouts.test.tsx \
+  src/hooks/shared/use-return-reminders.test.ts src/lib/service-worker.test.ts
+```
+
+The PostgreSQL suite creates and removes only its own fixtures and mocks the push
+provider. It covers locks, checkout concurrency, authorization, persistent jobs,
+retry/cancellation, and transfer behavior that SQLite-adapted tests cannot verify.
+
 ## Production Deployment
 
 The canonical, current production runbook is

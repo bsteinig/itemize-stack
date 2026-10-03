@@ -61,6 +61,10 @@ services:
       IMAGE_INGESTION_ENABLED: ${IMAGE_INGESTION_ENABLED:-false}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       GOOGLE_AI_MODEL: ${GOOGLE_AI_MODEL:-gemini-3.5-flash-lite}
+      RETURN_REMINDERS_ENABLED: ${RETURN_REMINDERS_ENABLED:-false}
+      WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
+      WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+      WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
     volumes:
       # /app/data is created as uid/gid 1001 in the image, so a new named
       # volume is initialized with ownership writable by the non-root app.
