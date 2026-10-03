@@ -75,9 +75,49 @@ Variables read from `.env`:
 | `IMAGE_INGESTION_ENABLED` | `false` | Explicit image-ingestion enablement flag |
 | `GOOGLE_API_KEY` | Empty | Google API credential required for active ingestion |
 | `GOOGLE_AI_MODEL` | `gemini-3.5-flash-lite` | Low-cost extraction model; optionally set `gemini-3.8-flash` after quality evaluation |
+| `RETURN_REMINDERS_ENABLED` | `false` | Enables durable return reminders and the polling worker |
+| `WEB_PUSH_PUBLIC_KEY` | Empty | Public P-256 VAPID key, shared with browsers for opt-in enrollment |
+| `WEB_PUSH_PRIVATE_KEY` | Empty | Secret matching VAPID key; keep only in server configuration |
+| `WEB_PUSH_SUBJECT` | Empty | Administrator contact: `mailto:...` or an HTTPS URL |
 
 Changing `POSTGRES_PASSWORD` in `.env` does not rotate the password in an
 existing PostgreSQL volume. Rotate it in PostgreSQL as a separate operation.
+
+### Return reminders and Web Push
+
+Set `RETURN_REMINDERS_ENABLED=true` to enable in-app reminders. For delivery
+with Itemize closed, also configure all three `WEB_PUSH_*` values. Generate a
+VAPID pair in the backend development checkout with:
+
+```bash
+pnpm --dir itemize-graphql exec web-push generate-vapid-keys --json
+```
+
+Store the private key only in the server's protected environment or secret store,
+never in frontend configuration, source control, screenshots, or logs. Keep a
+stable key pair across deployments: rotating it requires devices to disable and
+re-enroll notifications. A partial or mismatched configuration is rejected at
+startup. Empty push settings still allow durable in-app reminders.
+
+Use the installation's actual HTTPS origin in `BETTER_AUTH_URL`. Preserve the
+same-origin SPA/API deployment, service-worker scope `/`, and `/sw.js` static
+response. Users must explicitly enable notifications per device from
+**Notifications**; the existing account notification preference is respected
+but does not substitute for browser permission.
+
+The worker persists reminder records and per-device delivery attempts in
+PostgreSQL, polls every 30 seconds, and reclaims interrupted delivery leases.
+It retries transient failures at most five times and removes subscriptions
+rejected as expired. Lock-screen copy deliberately omits item names. Provider
+acceptance does not prove display on the device, and a notification already
+accepted cannot be recalled when an item is returned. Reminders older than seven
+days are not pushed, though their in-app records remain.
+
+Before enabling production push, verify installation and permission on a real
+iOS Home Screen app and Android browser over HTTPS, including a reminder with
+the app closed, return-before-send cancellation, logout/device removal, denied
+permission, and expired subscriptions. Automated tests mock provider responses;
+they do not establish real-device delivery.
 
 Several values are fixed in the base Compose file and do not change merely
 because they are added to `.env`:
