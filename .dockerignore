@@ -1,0 +1,13 @@
+**/.git
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+data
+itemize-graphql/data
+itemize-web/data
+**/coverage
+**/*.log
+logs
+.playwright-mcp
