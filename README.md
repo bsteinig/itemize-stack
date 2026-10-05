@@ -14,8 +14,8 @@ This repository contains the full stack for the Itemize application, including t
 
 ### Prerequisites
 
-- Node.js 22.12+ (for the frontend and backend tooling)
-- pnpm
+- Node.js 24 LTS (use the latest 24.x patch; production builds pin 24.21.0)
+- pnpm 10.34.5 (pinned in both application packages and the production image)
 - Docker (for PostgreSQL)
 - nginx (for the development proxy)
 
@@ -169,6 +169,43 @@ pnpm --dir itemize-web exec vitest run \
 The PostgreSQL suite creates and removes only its own fixtures and mocks the push
 provider. It covers locks, checkout concurrency, authorization, persistent jobs,
 retry/cancellation, and transfer behavior that SQLite-adapted tests cannot verify.
+
+### Authentication upgrade baseline
+
+The client and server use Better Auth 1.7.7, with Drizzle ORM 0.45.3 and
+Drizzle Kit 0.31.11 on the backend. This email/password-only upgrade needs no
+new auth columns or migrations; it does not enable OAuth or MCP plugins.
+
+Before deploying, check for ambiguous account identities using the existing
+column names:
+
+```sql
+SELECT provider_id, account_id, count(*)
+FROM account
+GROUP BY provider_id, account_id
+HAVING count(*) > 1;
+```
+
+Resolve any duplicates deliberately before cutover; do not merge different users.
+Preserve `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` so existing signed sessions
+remain usable. Follow the production runbook's database/media backup procedure
+and retain the previous image for rollback.
+
+The auth regression suite requires a migrated, isolated localhost database whose
+name ends in `_verify`. It covers signup, password login, sessions, logout, origin
+checks, GraphQL workspace isolation, and REST authentication:
+
+```bash
+TEST_POSTGRES_URL="<isolated PostgreSQL connection string>" \
+BETTER_AUTH_URL="http://localhost:3000" CORS_ORIGIN="http://localhost:3000" \
+  pnpm --dir itemize-graphql exec vitest run tests/integration/postgres/auth.test.ts
+```
+
+The optional `AUTH_UPGRADE_FIXTURE_PATH` points to a local JSON fixture containing
+`email`, `password`, `cookie`, and `userId` from a synthetic `@example.test` account
+created by the previous version against that same isolated database and auth
+secret. It enables the pre-upgrade password/session continuity test; without it,
+that test is skipped. Never use real user credentials or commit the fixture.
 
 ## Production Deployment
 
