@@ -47,7 +47,7 @@ The submodules have independent histories, dependencies, and lockfiles.
 
 ## Development and Verification
 
-Local development requires Node.js 22.12+, pnpm, Docker with Compose, and nginx.
+Local development requires Node.js 24+, pnpm, Docker with Compose, and nginx.
 The backend pins pnpm in its [package.json](itemize-graphql/package.json).
 Install dependencies separately with `pnpm --dir itemize-graphql install` and
 `pnpm --dir itemize-web install` when needed.
@@ -84,6 +84,25 @@ Commands below run from the stack root:
 - Run formatters on changed files, not entire packages as incidental cleanup.
 - Report what changed, checks actually run, and any blockers or remaining gaps.
   Do not claim success for unavailable or skipped checks.
+
+### Local Quality Gates
+
+Quality checks are manual; there are no git hooks and no GitHub Actions checks
+(the stack workflow only builds and publishes the image).
+
+| Command | Runs |
+| --- | --- |
+| `pnpm check` (each package) | format check, lint, typecheck |
+| `pnpm verify` (each package) | `check` plus tests; the backend adds `test:postgres` (throwaway PostgreSQL 16 container via Docker) |
+| [scripts/check-schema-drift.sh](scripts/check-schema-drift.sh) | regenerates `itemize-web` GraphQL artifacts from `pnpm --dir itemize-graphql schema:print` into a temp dir and requires the committed files to match |
+| [scripts/check.sh](scripts/check.sh) | `verify` for both packages plus the drift check (`--quick` runs only `check`) |
+
+- Before finishing application work, run `pnpm check` in each changed package,
+  or `scripts/check.sh` for the full set.
+- Any GraphQL schema change, or any edit (including formatting) to a `graphql()`
+  document in `itemize-web/src`, must be followed by committing the regenerated
+  `itemize-web/schema.graphql` and `itemize-web/src/graphql/`; confirm with
+  `scripts/check-schema-drift.sh`.
 
 ## Backend Working Rules
 
@@ -132,7 +151,10 @@ Commands below run from the stack root:
   client artifacts under [src/graphql/](itemize-web/src/graphql/) and
   [schema.graphql](itemize-web/schema.graphql). Change source operations and the
   backend schema, not generated output. With the API running, a one-shot run is
-  `pnpm --dir itemize-web exec graphql-codegen --config codegen.ts`.
+  `pnpm --dir itemize-web exec graphql-codegen --config codegen.ts`. Without the
+  API, generate from the printed schema instead:
+  `pnpm --dir itemize-graphql schema:print /tmp/itemize-schema.graphql` and then
+  `CODEGEN_SCHEMA=/tmp/itemize-schema.graphql pnpm --dir itemize-web exec graphql-codegen --config codegen.ts`.
 
 ## Operational Safety
 

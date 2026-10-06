@@ -1,3 +1,5 @@
+# Builds and publishes the unified image. Quality checks (lint, typecheck, tests,
+# GraphQL schema drift) run manually; see AGENTS.md.
 name: Build and Publish Unified Docker Image
 
 on:
@@ -11,8 +13,13 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-push:
+    name: Build and publish Docker image
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,7 +62,8 @@ jobs:
           context: .
           file: ./Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
-          platforms: linux/amd64,linux/arm64
+          # Pull requests only verify the image builds; published images are multi-arch.
+          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           target: runner

@@ -29,6 +29,18 @@ Commands:
 
 **See also:** [../gateway/README.md](../gateway/README.md)
 
+### check.sh
+
+Runs every local quality check: `pnpm verify` in both packages (format, lint,
+typecheck, tests, and the backend PostgreSQL suites in a throwaway Docker
+container), then `check-schema-drift.sh`. `--quick` runs only `pnpm check`.
+
+### check-schema-drift.sh
+
+Prints the backend GraphQL schema, regenerates the `itemize-web` artifacts into a
+temporary directory, and fails if the committed `itemize-web/schema.graphql` or
+`itemize-web/src/graphql/` differ. Never modifies the working tree.
+
 ## Production Deployment
 
 There is no `deploy-local.sh` helper. Deploy the unified app image and PostgreSQL
