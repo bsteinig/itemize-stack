@@ -23,16 +23,22 @@ Internet -> Traefik (HTTPS) -> itemize-stack:4000 -> PostgreSQL
   only the local development proxy.
 - PostgreSQL and the app communicate over the private `itemize-network`.
 - Uploaded images persist in the Docker volume named `itemize-media`.
+- The frontend is built without `VITE_API_URL`/`VITE_GRAPHQL_URL`, so it uses
+  same-origin URLs. Vite's content-hashed assets are served with immutable
+  one-year caching.
 
-The GitHub Actions workflow in `.github/workflows/ci-cd.yml` builds Linux
-AMD64 images from the root `Dockerfile`. Pushes to `main` publish
-`latest`, tags matching `v*.*.*` publish semantic-version tags, and every
-published build also receives a commit SHA tag.
+The GitHub Actions workflow in `.github/workflows/ci-cd.yml` only builds images;
+quality checks run locally (see the root `README.md`). Pull requests build Linux
+AMD64 without publishing. Pushes to `main` publish `latest` and `main`, tags matching
+`v*.*.*` publish semantic-version tags, and every published build also receives
+a commit SHA tag.
 
 ARM64 images are built only by manually running
-`.github/workflows/build-arm64.yml`. Its tags have an `-arm64` suffix, including
-`latest-arm64` when run on `main`. On an ARM64 host, override the `itemize-stack`
-service's image in a Compose override file to
+`.github/workflows/build-arm64.yml` (for example
+`gh workflow run build-arm64.yml --ref main`). Its tags have an `-arm64` suffix,
+including `latest-arm64` when run on `main`, and never replace the AMD64 tags.
+Each architecture has its own layer cache. On an ARM64 host, override the
+`itemize-stack` service's image in a Compose override file to
 `ghcr.io/bsteinig/itemize-stack:latest-arm64` (or another ARM64 tag); the default
 `latest` tag is amd64-only.
 
@@ -66,7 +72,8 @@ openssl rand -hex 32
 
 Put different generated values in `BETTER_AUTH_SECRET` and
 `POSTGRES_PASSWORD`. Do not deploy with the template values or the insecure
-Compose fallbacks.
+Compose fallbacks. Hex passwords avoid URL-encoding issues in the database URL
+that Compose builds.
 
 Variables read from `.env`:
 
@@ -131,9 +138,11 @@ because they are added to `.env`:
 
 | Setting | Base value | Customization |
 | --- | --- | --- |
-| `CORS_ORIGIN` | `https://itemize.oceanus.sh` | Override the app environment |
+| `CORS_ORIGIN` | `https://itemize.oceanus.sh` | Override the app environment; keep it equal to the public origin |
 | App host and port | `0.0.0.0:4000` | Override the app environment and Traefik service port together |
+| `NODE_ENV`, `LOG_LEVEL` | `production`, `info` | Override the app environment |
 | `IMAGE_STORAGE_PATH` | `/app/data/images` | Keep aligned with the persistent mount and backup process |
+| `STATIC_ROOT` | `/app/public` (set in the image) | Leave unchanged; it is where the image places the built SPA |
 | Traefik host | `itemize.oceanus.sh` | Override the router rule |
 | Traefik entrypoint | `https` | Override the router label |
 | Traefik certificate resolver | `cloudflare` | Override the router label |
@@ -183,6 +192,16 @@ The authenticated `GET /api/ingest/capability` request returns status `200` with
 `enabled: true`, `ready: true`, and an empty `reasons` array. When ingestion is
 intentionally disabled, the response identifies that state through the same
 fields. A `401` response means the request did not carry the signed-in session.
+
+"Check with photo" (comparing a location or container with one photo) uses the
+same ingestion configuration and capability check; it needs no other setting.
+
+### Public origin and scan labels
+
+Printed scan labels encode the browser origin at print time followed by
+`/t/<code>`, for example `https://itemize.oceanus.sh/t/QTGRXSXA`. Keep the
+public origin stable, or reprint labels after changing it. Scan codes are stored
+in the database, so backups and restores keep them with their items and locations.
 
 ### Image-ingestion request duration
 
@@ -327,25 +346,6 @@ docker exec itemize-postgres psql -U "${POSTGRES_USER:-itemize}" \
 Only remove the database volume when the installation is intentionally being
 reset and its data is confirmed disposable.
 
-### Migrating an older installation
-
-Older app containers may have stored `/app/data` in the container's writable
-layer. Recreating such a container with the new named volume hides those files.
-Before the first upgrade to the persistent-media release, follow the
-[existing-installation media migration](../README.md#existing-installations)
-in the root README. It includes:
-
-- quiescing writes;
-- exporting the old image and effective container configuration;
-- taking matching database and media backups;
-- creating a new volume without overwriting an existing target;
-- copying data with UID/GID `1001`;
-- file-count, checksum, and readability verification; and
-- a rollback procedure that keeps database and media snapshots paired.
-
-Do not recreate the old app container until that migration and its backups have
-been verified.
-
 ## Update an installation
 
 Keep the existing:
@@ -361,7 +361,7 @@ the current configuration, and the current immutable image identity. Database
 migrations run automatically, so rolling back only the application image may
 not be sufficient.
 
-After backups and any legacy media migration:
+After backups are complete:
 
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.local.yml config --quiet
@@ -415,12 +415,47 @@ bundled Azure backup.
 ## Rollback
 
 Stop writes before rollback. Restore the application image, database, and media
-from a matching pre-update state; do not combine snapshots from different
-times. Review the detailed [rollback runbook](../README.md#rollback) before an
-upgrade that can modify either persistent store.
+from one matching pre-update state; never combine snapshots from different
+times, and never restore media against a database that has changed since the
+snapshot. Database migrations run on startup, so reverting only the image is not
+enough once a newer image has started.
 
-For future deployments, recording an immutable image digest and regularly
-testing database-plus-media restores makes rollback substantially safer.
+1. Record the failed image digest and keep the failed volumes until recovery is
+   verified.
+2. Restore PostgreSQL and `itemize-media` from the matching backup. For the
+   bundled database, follow the restore procedure in
+   [Automated Azure backups](azure-backups.md#restore); for an external database, use the
+   provider's restore process.
+3. Pin the previous image in your Compose override with its immutable digest
+   (`image: ghcr.io/bsteinig/itemize-stack@sha256:...`), then
+   `up -d --no-deps itemize-stack`.
+4. Repeat the new-installation functional checks.
+
+Recording each deployed image digest and regularly testing database-plus-media
+restores keeps this path reliable.
+
+## Troubleshooting
+
+View app logs with the same Compose files and project name used for deployment:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml logs --tail=100 itemize-stack
+```
+
+- **App does not start:** check the migration output and database connectivity
+  first. A failed migration prevents startup.
+- **Traefik gateway error:** check the shared Docker network and the
+  `traefik.docker.network` label.
+- **Authentication fails:** check `BETTER_AUTH_URL`, `CORS_ORIGIN`, and that
+  `BETTER_AUTH_SECRET` was preserved.
+- **Uploads fail:** the image runs as UID/GID `1001`; the media volume must be
+  writable by that user. Preserve existing files before changing ownership or
+  mounts.
+
+`/health` only proves the process responds. The current `/ready` handler does not
+query the database, so verify a real inventory query and an upload before
+declaring a deployment healthy. `/metrics` exposes process, HTTP, and GraphQL
+Prometheus metrics on port `4000` to any network that can reach the app.
 
 ## Source-of-truth files
 

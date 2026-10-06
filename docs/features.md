@@ -1,0 +1,99 @@
+# Feature behavior
+
+This document records user-visible behavior that spans the API and the client
+and is easy to break during refactoring. Operator configuration for these
+features lives in [docs/deployment.md](deployment.md). Product intent lives in
+[docs/context/](context/). When code and this document disagree, verify the
+implementation and update whichever is wrong.
+
+## Checkout and return reminders
+
+Items can be checked out from the phone inventory list, item details, or the
+quick-edit drawer. **Checked out** shows your active checkouts or the whole
+workspace.
+
+- Checkout applies to the whole item record, not part of its quantity or its
+  contents. It does not change location, containment, or missing/found status.
+- Owners and workspace admins can check out. The checkout user and admins can
+  return or change the expected return time. Viewers cannot change custody.
+- Return dates are optional. Dates entered on a phone use its local time zone
+  and are stored as UTC instants.
+- Reminders require an explicit selection and a return time, and default off
+  server-wide (see [push configuration](deployment.md#return-reminders-and-web-push)).
+- The durable **Notifications** page is separate from the transient activity
+  inbox: reminders survive reloads and server restarts. Returning, rescheduling,
+  reading a reminder, or losing workspace access prevents pending push delivery
+  when the worker next revalidates it.
+- Push is best-effort, not an alarm or guaranteed delivery service.
+- Workspace exports use format 1.3 to preserve checkout history. Imports assign
+  checkout actors to the importing user and never import notification schedules
+  or device subscriptions.
+
+Follow-on work, not implemented: daily/weekly inventory digests, offline
+mutations, lending to non-users, and automatic checkout of container contents.
+
+Tests:
+
+- Backend (PostgreSQL only; covers locks, concurrency, authorization, persistent
+  jobs, retry/cancellation, and transfer):
+  `itemize-graphql/tests/integration/postgres/checkouts.test.ts`. Run with
+  `pnpm --dir itemize-graphql test:postgres`.
+- Frontend: `src/components/items/checkout-control.test.tsx`,
+  `src/components/items/mobile-inventory-list.test.tsx`,
+  `src/hooks/items/use-checkouts.test.tsx`,
+  `src/hooks/shared/use-return-reminders.test.ts`, and
+  `src/lib/service-worker.test.ts` in `itemize-web`.
+
+## Installable app (PWA)
+
+Itemize is an **online-first PWA**. Install it from the browser, or on iPhone and
+iPad use **Share → Add to Home Screen**.
+
+- Installation does not grant notification permission. iOS/iPadOS Web Push
+  requires 16.4 or later and opening the installed Home Screen app before
+  enabling notifications.
+- HTTPS is required outside localhost; a phone visiting a LAN HTTP address
+  cannot use these capabilities.
+- Offline navigation shows a reconnect screen. The service worker does not cache
+  authenticated pages, inventory, media, or API responses, and offline edits are
+  not queued.
+- An available update waits for explicit reload confirmation.
+
+## Add from photo
+
+The **Add from photo** page defaults to open-ended extraction, which may propose
+new categories and locations for review.
+
+**Open-ended review.** Accepted items with the same new category or location
+name share that category or location within the photo (ignoring case and extra
+whitespace). Existing workspace categories and locations are used only when
+selected explicitly. This does not merge duplicates created by earlier reviews.
+
+**Guided review** (**Use existing context**). The client sends `mode=guided` plus
+an existing `categoryId` and `locationId` in the multipart request, and
+optionally an existing `containerItemId`.
+
+- The selected category is each proposal's default. Reviewers may select
+  another existing category, but a guided run cannot create a category or
+  location or change its fixed location.
+- Changing a proposal's category keeps only details compatible with the new
+  category. Acceptance waits for the new category's details to load; if loading
+  fails, retry from the item card before accepting. Cleared details are omitted.
+- The container must belong to the workspace and already be at that location;
+  accepting the photo does not move it. The container picker searches and pages
+  through items at the selected location rather than loading the whole workspace.
+- When a category or location is missing, the guided form links to Add;
+  returning from that page requires selecting the photo again.
+
+**Containers in a photo.** A visible portable box or tote is itself an item
+proposal unless it is the selected existing container. Review a proposed box
+before individually accepting its contents, or use Accept All; rejecting it
+leaves the contents as standalone items in the chosen location.
+
+**Consistency.** The saved run context governs review even after a page reload.
+Review edits are included in Accept All. Acceptance and rejection lock the
+photo's pipeline run in PostgreSQL, so even across API replicas an entire Accept
+All batch commits or rolls back together.
+
+"Check with photo" compares a location or container with one photo and uses the
+same ingestion configuration.
