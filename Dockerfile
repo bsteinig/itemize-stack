@@ -19,7 +19,7 @@ RUN pnpm build
 
 # ---- Backend build ----
 FROM node:24.21.0-alpine AS api-builder
-RUN apk add --no-cache python3 make g++ sqlite-dev
+RUN apk add --no-cache python3 make g++
 WORKDIR /app
 RUN npm install -g pnpm@10.34.5
 COPY itemize-graphql/package.json itemize-graphql/pnpm-lock.yaml itemize-graphql/pnpm-workspace.yaml ./
@@ -29,7 +29,7 @@ RUN pnpm build
 
 # ---- Runtime ----
 FROM node:24.21.0-alpine AS runner
-RUN apk add --no-cache sqlite-libs tini
+RUN apk add --no-cache tini
 WORKDIR /app
 RUN npm install -g pnpm@10.34.5
 
@@ -43,16 +43,15 @@ COPY --from=api-builder --chown=1001:1001 /app/node_modules ./node_modules
 COPY --from=api-builder --chown=1001:1001 /app/dist ./dist
 COPY --from=api-builder --chown=1001:1001 /app/drizzle ./drizzle
 COPY --from=api-builder --chown=1001:1001 /app/drizzle.config.ts ./drizzle.config.ts
-COPY --from=api-builder --chown=1001:1001 /app/src/env.ts ./src/env.ts
 
 # Built SPA, served by the API server via STATIC_ROOT
 COPY --from=web-builder --chown=1001:1001 /web/dist ./public
 ENV STATIC_ROOT=/app/public
 
-COPY itemize-graphql/docker/entrypoint.sh /usr/local/bin/
+COPY docker/entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-RUN mkdir -p /app/data && chown nodejs:nodejs /app /app/data /app/src
+RUN mkdir -p /app/data && chown nodejs:nodejs /app /app/data
 
 USER nodejs
 
