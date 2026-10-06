@@ -219,8 +219,17 @@ and `scripts/check.sh` runs everything. See
 [AGENTS.md](AGENTS.md#local-quality-gates).
 
 GitHub Actions only builds the unified image
-([workflow](.github/workflows/ci-cd.yml)): amd64 for pull requests, multi-arch
-publish on `main` and version tags.
+([workflow](.github/workflows/ci-cd.yml)): amd64 for pull requests and publishing
+on `main` and version tags. The usual `latest`, branch, version, and SHA tags
+contain Linux amd64 images for x86_64 deployments.
+
+ARM64 builds are optional: run **Build and Publish ARM64 Docker Image** manually
+in GitHub Actions, or use `gh workflow run build-arm64.yml --ref main`.
+This [workflow](.github/workflows/build-arm64.yml) uses a native ARM runner and
+publishes separate `-arm64` tags (for example `latest-arm64`, `main-arm64`, and
+`sha-<commit>-arm64`), never replacing the amd64 tags. Each architecture has its
+own GitHub Actions layer cache. The first build with new cache scopes is cold;
+subsequent builds reuse unchanged dependency and build layers.
 
 ## Production Deployment
 
