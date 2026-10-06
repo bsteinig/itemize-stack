@@ -25,9 +25,16 @@ Internet -> Traefik (HTTPS) -> itemize-stack:4000 -> PostgreSQL
 - Uploaded images persist in the Docker volume named `itemize-media`.
 
 The GitHub Actions workflow in `.github/workflows/ci-cd.yml` builds Linux
-AMD64 and ARM64 images from the root `Dockerfile`. Pushes to `main` publish
+AMD64 images from the root `Dockerfile`. Pushes to `main` publish
 `latest`, tags matching `v*.*.*` publish semantic-version tags, and every
 published build also receives a commit SHA tag.
+
+ARM64 images are built only by manually running
+`.github/workflows/build-arm64.yml`. Its tags have an `-arm64` suffix, including
+`latest-arm64` when run on `main`. On an ARM64 host, override the `itemize-stack`
+service's image in a Compose override file to
+`ghcr.io/bsteinig/itemize-stack:latest-arm64` (or another ARM64 tag); the default
+`latest` tag is amd64-only.
 
 ## Host requirements
 

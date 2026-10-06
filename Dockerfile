@@ -36,23 +36,23 @@ RUN npm install -g pnpm@10.34.5
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S nodejs -u 1001
 
-COPY itemize-graphql/package.json itemize-graphql/pnpm-lock.yaml ./
+COPY --chown=1001:1001 itemize-graphql/package.json itemize-graphql/pnpm-lock.yaml ./
 
 # node_modules from builder (includes built native bindings)
-COPY --from=api-builder /app/node_modules ./node_modules
-COPY --from=api-builder /app/dist ./dist
-COPY --from=api-builder /app/drizzle ./drizzle
-COPY --from=api-builder /app/drizzle.config.ts ./drizzle.config.ts
-COPY --from=api-builder /app/src/env.ts ./src/env.ts
+COPY --from=api-builder --chown=1001:1001 /app/node_modules ./node_modules
+COPY --from=api-builder --chown=1001:1001 /app/dist ./dist
+COPY --from=api-builder --chown=1001:1001 /app/drizzle ./drizzle
+COPY --from=api-builder --chown=1001:1001 /app/drizzle.config.ts ./drizzle.config.ts
+COPY --from=api-builder --chown=1001:1001 /app/src/env.ts ./src/env.ts
 
 # Built SPA, served by the API server via STATIC_ROOT
-COPY --from=web-builder /web/dist ./public
+COPY --from=web-builder --chown=1001:1001 /web/dist ./public
 ENV STATIC_ROOT=/app/public
 
 COPY itemize-graphql/docker/entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-RUN mkdir -p /app/data && chown -R nodejs:nodejs /app
+RUN mkdir -p /app/data && chown nodejs:nodejs /app /app/data /app/src
 
 USER nodejs
 
