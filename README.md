@@ -191,13 +191,15 @@ Preserve `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` so existing signed sessions
 remain usable. Follow the production runbook's database/media backup procedure
 and retain the previous image for rollback.
 
-The auth regression suite requires a migrated, isolated localhost database whose
-name ends in `_verify`. It covers signup, password login, sessions, logout, origin
-checks, GraphQL workspace isolation, and REST authentication:
+The auth regression suite requires a migrated, isolated loopback database whose
+name contains a `test` segment and ends in `_verify` (for example
+`itemize_test_verify`). It covers signup, password login, sessions, logout, origin
+checks, GraphQL workspace isolation, and REST authentication. The Vitest config
+pins `CORS_ORIGIN` to `http://localhost:3000` so origin checks run against an
+explicit allowlist:
 
 ```bash
 TEST_POSTGRES_URL="<isolated PostgreSQL connection string>" \
-BETTER_AUTH_URL="http://localhost:3000" CORS_ORIGIN="http://localhost:3000" \
   pnpm --dir itemize-graphql exec vitest run tests/integration/postgres/auth.test.ts
 ```
 
@@ -206,6 +208,19 @@ The optional `AUTH_UPGRADE_FIXTURE_PATH` points to a local JSON fixture containi
 created by the previous version against that same isolated database and auth
 secret. It enables the pre-upgrade password/session continuity test; without it,
 that test is skipped. Never use real user credentials or commit the fixture.
+
+## Quality Checks
+
+Checks run manually. `pnpm check` (format, lint, typecheck) and `pnpm verify`
+(adds tests, including the backend PostgreSQL suites in a throwaway Docker
+container) are available in each submodule. `scripts/check-schema-drift.sh`
+confirms `itemize-web`'s generated GraphQL artifacts match the backend schema,
+and `scripts/check.sh` runs everything. See
+[AGENTS.md](AGENTS.md#local-quality-gates).
+
+GitHub Actions only builds the unified image
+([workflow](.github/workflows/ci-cd.yml)): amd64 for pull requests, multi-arch
+publish on `main` and version tags.
 
 ## Production Deployment
 
