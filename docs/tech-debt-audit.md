@@ -27,7 +27,7 @@ root causes:
 | 2 | ✅ **Addressed 2026-10-05.** **No CI runs tests/lint/typecheck anywhere**; the stack CI only runs `docker build` | `.github/workflows/ci-cd.yml` | Add PR checks per submodule; add a Postgres service job for `TEST_POSTGRES_URL` suites (search, auth, checkouts, transfer are skipped without it) |
 | 3 | ✅ **Addressed 2026-10-06.** Legacy standalone deploy artifacts contradict AGENTS.md | `itemize-graphql/{docker/Dockerfile,docker-compose.yml,docker-compose.dev.yml}` (uses `JWT_SECRET`, port 3000), `itemize-web/docker/{Dockerfile,nginx.conf}` | Delete; keep `entrypoint.sh` only if moved to the stack repo |
 | 4 | ✅ **Addressed 2026-10-06** (except pruning). Prod image carries SQLite leftovers | `Dockerfile` installs `sqlite-dev`/`sqlite-libs`; `entrypoint.sh` `touch /app/data/app.db`; copies `src/env.ts` (unused by `drizzle.config.ts`); ships unpruned devDependencies | Drop SQLite pkgs and the touch; `pnpm prune --prod` (keep drizzle-kit as a prod dependency or run migrations from a dedicated stage) |
-| 5 | Agent instructions disagree | Root AGENTS.md: "Node 22.12+"; both `engines`: `>=24 <25`; Docker: 24.21. Root AGENTS says README is the ops source of truth; the submodule AGENTS files point to `docs/deployment.md`. README (781 lines) and `docs/deployment.md` (430) overlap | Pick one deploy doc; trim README to setup + links; fix the Node version |
+| 5 | ✅ **Addressed 2026-10-06.** Agent instructions disagree | Root AGENTS.md: "Node 22.12+"; both `engines`: `>=24 <25`; Docker: 24.21. Root AGENTS says README is the ops source of truth; the submodule AGENTS files point to `docs/deployment.md`. README (781 lines) and `docs/deployment.md` (430) overlap | Pick one deploy doc; trim README to setup + links; fix the Node version |
 | 6 | ✅ **Addressed 2026-10-06.** Stale backend docs | `itemize-graphql/docs/{TESTING,TEST_QUERIES,VALIDATION,TROUBLESHOOTING}.md` (~1,550 lines, last touched Oct–Nov 2025; TROUBLESHOOTING still references `JWT_SECRET`) | Delete or rewrite; stale docs are actively harmful to agents |
 | 7 | ✅ **Addressed 2026-10-06.** Dead repo functions with latent bugs | `repo/users.ts` `findUsersByIds` queries only `ids[0]` ("Simplified for now"); `findItemsBy{User,Category,Location}Id` skip the soft-delete filter; `getAllUsers`/`getAllItems` are unbounded. **All have zero callers** | Delete them. An agent finding them later will assume they work |
 | 8 | ✅ **Addressed 2026-10-06.** Placeholder actions shipped in UI | `items/$id.tsx:173,281-287`, `locations/$id.tsx:118,174-180`, `categories/$id.tsx` contain `console.log` Export/Archive handlers and TODOs | Remove the menu items until implemented |
@@ -109,7 +109,7 @@ root causes:
 ## Suggested order of work
 1. ~~CI gates (lint/typecheck/test + PG job) and delete the submodule image publishing~~ (done; see below).
 2. ~~Delete legacy: standalone docker files, stale docs, dead repo functions, unused deps, UI placeholders~~ (done; see below).
-3. Reconcile AGENTS.md/README/deployment.md into one source of truth; add `repo/README.md` and frontend data-layer conventions.
+3. ~~Reconcile AGENTS.md/README/deployment.md into one source of truth; add `repo/README.md` and frontend data-layer conventions~~ (done; see below).
 4. Backend: error taxonomy + resolver wrappers → split `resolvers.ts`/`schema.ts` by domain.
 5. Frontend: query-key and invalidation lint rules → declarative registry → `EntityDetailShell` → delete `PaginatedDataTable` → unify types.
 6. Scoped-by-construction repo lookups plus cross-workspace negative tests.
@@ -187,3 +187,39 @@ root causes:
   Consider `ENV PORT=4000 HOST=0.0.0.0` in the image.
 - `dev.sh`/README reference `docker-compose.dev-postgres.yml` (it exists), but `dev.sh` still uses
   `npx graphql-codegen`.
+
+## Documentation reconciliation log (2026-10-06)
+
+**Done**
+- One owner per topic, listed in the root README's **Documentation map**. Root
+  `AGENTS.md` now points to that map instead of naming the README as the ops
+  source.
+- `README.md` went from 805 to ~110 lines and now covers the overview, the doc
+  map, and dev setup.
+- `docs/deployment.md` owns all production operations, including image tags,
+  ARM64, troubleshooting, and a self-contained rollback. Facts that existed only
+  in the README were moved there: password encoding, fixed settings, scan-label
+  origin, and "Check with photo".
+- Deleted the finished one-time runbooks: the legacy media-volume migration with
+  its rollback, and the Better Auth 1.7.7 upgrade baseline. The auth test-suite
+  details moved to the backend README.
+- New `docs/features.md` brings together checkout/reminders, PWA, and
+  add-from-photo behavior. Before, these were split across three READMEs.
+- Backend README:
+  - the deployment section is now a link;
+  - the Node version is fixed (22.12 → 24);
+  - the missing `RETURN_REMINDERS_ENABLED` and `WEB_PUSH_*` variables are added;
+  - legacy JWT/register text is removed.
+- New `itemize-graphql/src/repo/README.md` (file index, scoping/soft-delete/
+  transaction/return-shape conventions, known exceptions) and
+  `itemize-web/src/hooks/README.md` (keys, registry, `graphql()` documents,
+  types, known exceptions). Both are linked from the root and submodule
+  `AGENTS.md`.
+- Every relative Markdown link and anchor in the stack resolves (scripted check).
+
+**Found during this work (not fixed)**
+- About 50 frontend hook files use plain-string GraphQL operations that codegen
+  neither types nor validates; only 17 use `graphql()`.
+- Unscoped `findItemById`/`findCategoryById`/`findLocationById` rely on each
+  caller to check `workspaceId` (P1 "scoped-by-construction" item).
+- `getDb()` is just an async wrapper around `getDbSync()`; 117 call sites.

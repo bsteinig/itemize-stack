@@ -15,9 +15,9 @@ The submodules have independent histories, dependencies, and lockfiles.
 | [itemize-graphql/](itemize-graphql/) | Fastify/Mercurius API, authentication, PostgreSQL persistence, media processing |
 | [itemize-web/](itemize-web/) | React/Vite client, TanStack Router and Query, UI components |
 | [dev.sh](dev.sh), [gateway/](gateway/) | Local service orchestration and nginx proxy |
-| [Dockerfile](Dockerfile), [docker-compose.prod.yml](docker-compose.prod.yml) | Unified production image and deployment |
+| [Dockerfile](Dockerfile), [docker/](docker/), [docker-compose.prod.yml](docker-compose.prod.yml) | Unified production image, entrypoint, and deployment |
 | [scripts/](scripts/) | Proxy, installation, backup, and maintenance utilities |
-| [docs/context/](docs/context/) | Product, design, and technical context |
+| [docs/](docs/) | Deployment, backups, feature behavior; product and design context in `docs/context/` |
 
 - Inspect Git status in the stack and each submodule you will touch. Preserve
   unrelated changes, including existing submodule pointer changes.
@@ -38,9 +38,11 @@ The submodules have independent histories, dependencies, and lockfiles.
   [docs/context/itemize_brand_identity.md](docs/context/itemize_brand_identity.md)
   for product and design intent. Surface conflicts with the implementation rather
   than silently expanding scope to reconcile them.
-- See [README.md](README.md) for setup and production operations,
-  [gateway/README.md](gateway/README.md) for the development proxy, and
-  [scripts/README.md](scripts/README.md) for maintenance scripts.
+- Each topic has one owning document; the
+  [documentation map](README.md#documentation-map) lists them. Update the owner
+  instead of repeating facts elsewhere. In particular,
+  [docs/deployment.md](docs/deployment.md) owns all production operations and
+  [docs/features.md](docs/features.md) owns cross-cutting feature behavior.
 - Refer to each package's ESLint, Prettier, and TypeScript configuration instead
   of copying formatting rules into new configuration. Follow nearby naming and
   module patterns.
@@ -107,7 +109,8 @@ Quality checks are manual; there are no git hooks and no GitHub Actions checks
 ## Backend Working Rules
 
 - GraphQL schema and resolvers live in [src/graphql/](itemize-graphql/src/graphql/).
-  Keep database access in [src/repo/](itemize-graphql/src/repo/), request batching
+  Keep database access in [src/repo/](itemize-graphql/src/repo/) and follow its
+  [conventions](itemize-graphql/src/repo/README.md), request batching
   in [src/loaders/](itemize-graphql/src/loaders/), and service workflows in
   [src/services/](itemize-graphql/src/services/). HTTP endpoints live in
   [src/routes/](itemize-graphql/src/routes/).
@@ -136,10 +139,11 @@ Quality checks are manual; there are no git hooks and no GitHub Actions checks
 - Edit route files in [src/routes/](itemize-web/src/routes/), not the generated
   [src/routeTree.gen.ts](itemize-web/src/routeTree.gen.ts). Authenticated application
   routes live under `_app/`; public authentication routes live under `_auth/`.
-- Keep data fetching and mutations in the existing domain hooks. Use
-  [src/lib/query-keys.ts](itemize-web/src/lib/query-keys.ts) and
-  [src/lib/invalidation-registry.ts](itemize-web/src/lib/invalidation-registry.ts)
-  rather than inventing query keys or ad hoc invalidation paths. Reuse
+- Keep data fetching and mutations in domain hooks and follow the
+  [data-layer conventions](itemize-web/src/hooks/README.md): keys from
+  [src/lib/query-keys.ts](itemize-web/src/lib/query-keys.ts), invalidation through
+  [src/lib/invalidation-registry.ts](itemize-web/src/lib/invalidation-registry.ts),
+  and `graphql()` documents for new or changed operations. Reuse
   `useBulkMutation` for workflows that already use bulk creation.
 - Reuse shared entity and asset types from
   [src/types/base-entity.ts](itemize-web/src/types/base-entity.ts), rather than
@@ -171,6 +175,6 @@ Quality checks are manual; there are no git hooks and no GitHub Actions checks
   real user data as disposable fixtures. Consult
   [src/env.ts](itemize-graphql/src/env.ts) and [.env.example](.env.example) for settings.
 - Database and uploaded media must be preserved together. Before deployment or
-  backup changes, read the persistent-media and upgrade guidance in
-  [README.md](README.md) and [docs/azure-backups.md](docs/azure-backups.md).
+  backup changes, read [docs/deployment.md](docs/deployment.md) and
+  [docs/azure-backups.md](docs/azure-backups.md).
   Preserve the Compose project name and existing volume mappings.
