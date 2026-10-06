@@ -25,12 +25,12 @@ root causes:
 |---|---|---|---|
 | 1 | ✅ **Addressed 2026-10-05.** Submodule CI still builds and **publishes standalone images** on every push to main; the web image bakes in `VITE_API_URL`, which the deploy model forbids | `itemize-graphql/.github/workflows/ci-cd.yml`, `itemize-web/.github/workflows/ci-cd.yml` | Replace with lint+typecheck+test workflows; delete the image publishing |
 | 2 | ✅ **Addressed 2026-10-05.** **No CI runs tests/lint/typecheck anywhere**; the stack CI only runs `docker build` | `.github/workflows/ci-cd.yml` | Add PR checks per submodule; add a Postgres service job for `TEST_POSTGRES_URL` suites (search, auth, checkouts, transfer are skipped without it) |
-| 3 | Legacy standalone deploy artifacts contradict AGENTS.md | `itemize-graphql/{docker/Dockerfile,docker-compose.yml,docker-compose.dev.yml}` (uses `JWT_SECRET`, port 3000), `itemize-web/docker/{Dockerfile,nginx.conf}` | Delete; keep `entrypoint.sh` only if moved to the stack repo |
-| 4 | Prod image carries SQLite leftovers | `Dockerfile` installs `sqlite-dev`/`sqlite-libs`; `entrypoint.sh` `touch /app/data/app.db`; copies `src/env.ts` (unused by `drizzle.config.ts`); ships unpruned devDependencies | Drop SQLite pkgs and the touch; `pnpm prune --prod` (keep drizzle-kit as a prod dependency or run migrations from a dedicated stage) |
+| 3 | ✅ **Addressed 2026-10-06.** Legacy standalone deploy artifacts contradict AGENTS.md | `itemize-graphql/{docker/Dockerfile,docker-compose.yml,docker-compose.dev.yml}` (uses `JWT_SECRET`, port 3000), `itemize-web/docker/{Dockerfile,nginx.conf}` | Delete; keep `entrypoint.sh` only if moved to the stack repo |
+| 4 | ✅ **Addressed 2026-10-06** (except pruning). Prod image carries SQLite leftovers | `Dockerfile` installs `sqlite-dev`/`sqlite-libs`; `entrypoint.sh` `touch /app/data/app.db`; copies `src/env.ts` (unused by `drizzle.config.ts`); ships unpruned devDependencies | Drop SQLite pkgs and the touch; `pnpm prune --prod` (keep drizzle-kit as a prod dependency or run migrations from a dedicated stage) |
 | 5 | Agent instructions disagree | Root AGENTS.md: "Node 22.12+"; both `engines`: `>=24 <25`; Docker: 24.21. Root AGENTS says README is the ops source of truth; the submodule AGENTS files point to `docs/deployment.md`. README (781 lines) and `docs/deployment.md` (430) overlap | Pick one deploy doc; trim README to setup + links; fix the Node version |
-| 6 | Stale backend docs | `itemize-graphql/docs/{TESTING,TEST_QUERIES,VALIDATION,TROUBLESHOOTING}.md` (~1,550 lines, last touched Oct–Nov 2025; TROUBLESHOOTING still references `JWT_SECRET`) | Delete or rewrite; stale docs are actively harmful to agents |
-| 7 | Dead repo functions with latent bugs | `repo/users.ts` `findUsersByIds` queries only `ids[0]` ("Simplified for now"); `findItemsBy{User,Category,Location}Id` skip the soft-delete filter; `getAllUsers`/`getAllItems` are unbounded. **All have zero callers** | Delete them. An agent finding them later will assume they work |
-| 8 | Placeholder actions shipped in UI | `items/$id.tsx:173,281-287`, `locations/$id.tsx:118,174-180`, `categories/$id.tsx` contain `console.log` Export/Archive handlers and TODOs | Remove the menu items until implemented |
+| 6 | ✅ **Addressed 2026-10-06.** Stale backend docs | `itemize-graphql/docs/{TESTING,TEST_QUERIES,VALIDATION,TROUBLESHOOTING}.md` (~1,550 lines, last touched Oct–Nov 2025; TROUBLESHOOTING still references `JWT_SECRET`) | Delete or rewrite; stale docs are actively harmful to agents |
+| 7 | ✅ **Addressed 2026-10-06.** Dead repo functions with latent bugs | `repo/users.ts` `findUsersByIds` queries only `ids[0]` ("Simplified for now"); `findItemsBy{User,Category,Location}Id` skip the soft-delete filter; `getAllUsers`/`getAllItems` are unbounded. **All have zero callers** | Delete them. An agent finding them later will assume they work |
+| 8 | ✅ **Addressed 2026-10-06.** Placeholder actions shipped in UI | `items/$id.tsx:173,281-287`, `locations/$id.tsx:118,174-180`, `categories/$id.tsx` contain `console.log` Export/Archive handlers and TODOs | Remove the menu items until implemented |
 
 ## P1 — Structural (biggest leverage for future agents)
 
@@ -93,7 +93,7 @@ root causes:
   Move them to semantic tokens.
 
 ## P2 — Hygiene
-- **Unused deps (verified 0 imports)**: backend `@fastify/jwt`, `@mercuriusjs/federation`, and
+- ✅ **Addressed 2026-10-06.** **Unused deps (verified 0 imports)**: backend `@fastify/jwt`, `@mercuriusjs/federation`, and
   `prisma` entries in `peerDependencyRules`; web `@tanstack/nitro-v2-vite-plugin`, `next-themes`,
   `frimousse` (`@emoji-mart/react` is the one used), the `radix-ui` umbrella (individual
   `@radix-ui/*` are used instead), and `web-vitals`. Backend `uuid` is replaceable by `crypto.randomUUID`.
@@ -108,7 +108,7 @@ root causes:
 
 ## Suggested order of work
 1. ~~CI gates (lint/typecheck/test + PG job) and delete the submodule image publishing~~ (done; see below).
-2. Delete legacy: standalone docker files, stale docs, dead repo functions, unused deps, UI placeholders.
+2. ~~Delete legacy: standalone docker files, stale docs, dead repo functions, unused deps, UI placeholders~~ (done; see below).
 3. Reconcile AGENTS.md/README/deployment.md into one source of truth; add `repo/README.md` and frontend data-layer conventions.
 4. Backend: error taxonomy + resolver wrappers → split `resolvers.ts`/`schema.ts` by domain.
 5. Frontend: query-key and invalidation lint rules → declarative registry → `EntityDetailShell` → delete `PaginatedDataTable` → unify types.
@@ -145,3 +145,45 @@ root causes:
 - The backend `tests/` directory is not typechecked (`tsconfig.json` includes `src` only).
 - Nothing enforces the checks automatically; drift is caught only when someone runs them.
 
+## Legacy cleanup log (2026-10-06)
+
+**Done**
+- Deleted the standalone deploy files: `itemize-graphql/{docker/,docker-compose.yml,
+  docker-compose.dev.yml,.dockerignore}` and `itemize-web/docker/`. The entrypoint now lives in
+  the stack at `docker/entrypoint.sh`, without the SQLite `touch`.
+- Root `Dockerfile`: dropped `sqlite-dev`/`sqlite-libs` and the `src/env.ts` copy. The image was
+  smoke-tested against a fresh PostgreSQL: migrations ran, `/health` returned ok, and the SPA served.
+- The `itemize-graphql/docs/` files were already gone. Removed the remaining references to
+  legacy files from the backend README and `docs/deployment.md`. Replaced the TanStack template
+  `itemize-web/README.md` (~250 lines of demo/Store/Router boilerplate) with project content.
+- Deleted 14 repo functions with no callers in `src`: the 6 listed above, plus the unscoped
+  `getAllCategories`, `getAllLocations`, and `getAllWorkspaces`, `findSelectOptionsByDefinitionId`,
+  `findMetadataByItemId`, `deleteMetadataByItemAndDefinition`, `findTagInstanceById`,
+  `deleteTagInstance`, and `findWorkspaceMembersByUserId`. Worklog items 14–21 are closed.
+- Removed unused deps. Backend: `@fastify/jwt`, `@mercuriusjs/federation`, `argon2`, and
+  `@better-auth/core` (transitive via `better-auth`). Web: `@tanstack/nitro-v2-vite-plugin`,
+  `@tanstack/react-devtools`, `@tanstack/react-router-devtools`, `frimousse`, `next-themes`,
+  `radix-ui`, and `web-vitals`. The web lockfile shrank by ~2,600 lines. The `prisma`
+  `peerDependencyRules` were already gone.
+- Removed the no-op UI actions:
+  - entity Export/Archive (`console.log`) and the bulk "Edit Tags" (all toasting "coming soon");
+  - workspace Export/Archive in the header and the danger zone;
+  - the member "Change Role" toggle;
+  - the workspace description field (it displayed the literal text "Descriptions aren't
+    supported") and the favorite star.
+
+  The entity menu now hides when it would be empty.
+
+**Deferred**
+- `pnpm prune --prod` in the image: `drizzle-kit` (a devDependency) runs migrations at startup.
+  Either promote it to a dependency or migrate with `drizzle-orm/node-postgres/migrator`.
+- These features have backend support but no UI: workspace archive (`archived` field) and member
+  role change (`updateWorkspaceMember`). Workspace export already lives in Settings › Import & Export.
+- Test-only repo exports (no `src` callers): `findImagesByEntityId`, `findPrimaryImageByEntityId`,
+  `softDeleteEntityImage`, `findItemHistoryDetailsByHistoryId`, `recordItemMove`,
+  `recordItemAccess`, `createProposedItem`, `updateProposedItem`, `deleteRecentViewsForEntity`,
+  `findUserByName`, and `createUser`. Decide whether to wire up or delete each one.
+- The `Dockerfile` has `EXPOSE 4000`, but the app defaults to `PORT=3000` unless compose sets it.
+  Consider `ENV PORT=4000 HOST=0.0.0.0` in the image.
+- `dev.sh`/README reference `docker-compose.dev-postgres.yml` (it exists), but `dev.sh` still uses
+  `npx graphql-codegen`.

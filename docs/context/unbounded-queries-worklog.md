@@ -119,58 +119,58 @@ This document tracks unbounded queries that need pagination or limits added. Sta
 
 ## Low Priority - Legacy/Unused Functions
 
-### [ ] 14. Remove or protect getAllItems
+### [x] 14. Remove or protect getAllItems
 - **File:** `itemize-graphql/src/repo/items.ts:27-31`
 - **Function:** `getAllItems()`
 - **Status:** Not currently used in resolvers
 - **Fix:** Remove if unused, or add admin-only guard with mandatory limit
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
-### [ ] 15. Remove or protect getAllCategories
+### [x] 15. Remove or protect getAllCategories
 - **File:** `itemize-graphql/src/repo/categories.ts:29-33`
 - **Function:** `getAllCategories()`
 - **Status:** Not currently used in resolvers
 - **Fix:** Remove if unused, or add admin-only guard with mandatory limit
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
-### [ ] 16. Remove or protect getAllLocations
+### [x] 16. Remove or protect getAllLocations
 - **File:** `itemize-graphql/src/repo/locations.ts:22-26`
 - **Function:** `getAllLocations()`
 - **Status:** Not currently used in resolvers
 - **Fix:** Remove if unused, or add admin-only guard with mandatory limit
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
-### [ ] 17. Remove or protect getAllUsers
+### [x] 17. Remove or protect getAllUsers
 - **File:** `itemize-graphql/src/repo/users.ts:24-28`
 - **Function:** `getAllUsers()`
 - **Status:** Not currently used in resolvers
 - **Fix:** Remove if unused, or add admin-only guard with mandatory limit
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
-### [ ] 18. Remove or protect getAllWorkspaces
+### [x] 18. Remove or protect getAllWorkspaces
 - **File:** `itemize-graphql/src/repo/workspaces.ts:16-20`
 - **Function:** `getAllWorkspaces()`
 - **Status:** Not currently used in resolvers
 - **Fix:** Remove if unused, or add admin-only guard with mandatory limit
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
-### [ ] 19. Limit findItemsByUserId
+### [x] 19. Limit findItemsByUserId
 - **File:** `itemize-graphql/src/repo/items.ts:33-37`
 - **Function:** `findItemsByUserId()`
 - **Fix:** Add workspace filter and limit, or remove if redundant with DataLoader
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
-### [ ] 20. Limit findItemsByCategoryId
+### [x] 20. Limit findItemsByCategoryId
 - **File:** `itemize-graphql/src/repo/items.ts:39-43`
 - **Function:** `findItemsByCategoryId()`
 - **Fix:** Add limit, or remove if redundant with DataLoader
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
-### [ ] 21. Limit findItemsByLocationId
+### [x] 21. Limit findItemsByLocationId
 - **File:** `itemize-graphql/src/repo/items.ts:45-49`
 - **Function:** `findItemsByLocationId()`
 - **Fix:** Add limit, or remove if redundant with DataLoader
-- **Notes:**
+- **Notes:** Removed 2026-10-06; it had no production callers.
 
 ### [ ] 22. Limit findUsersInSharedWorkspaces
 - **File:** `itemize-graphql/src/repo/users.ts:43-77`

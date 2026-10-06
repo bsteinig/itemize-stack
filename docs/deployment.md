@@ -432,6 +432,6 @@ When this guide and implementation disagree, verify and update both:
 | `.github/workflows/ci-cd.yml` | Multi-architecture image publication and tags |
 | `docker-compose.prod.yml` | Services, environment, volumes, private network, and Traefik labels |
 | `.env.example` | Operator-supplied production variables |
-| `itemize-graphql/docker/entrypoint.sh` | Automatic production migration behavior |
+| `docker/entrypoint.sh` | Automatic production migration behavior |
 | `scripts/postgres/` | Empty-volume PostgreSQL extension initialization |
 | `docs/azure-backups.md` | Backup and restore runbook |
