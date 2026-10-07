@@ -108,7 +108,9 @@ Quality checks are manual; there are no git hooks and no GitHub Actions checks
 
 ## Backend Working Rules
 
-- GraphQL schema and resolvers live in [src/graphql/](itemize-graphql/src/graphql/).
+- GraphQL schema and resolvers live in [src/graphql/](itemize-graphql/src/graphql/),
+  one file per domain, with resolver wrappers and typed errors as described in
+  the backend [AGENTS.md](itemize-graphql/AGENTS.md#graphql-resolvers-and-errors).
   Keep database access in [src/repo/](itemize-graphql/src/repo/) and follow its
   [conventions](itemize-graphql/src/repo/README.md), request batching
   in [src/loaders/](itemize-graphql/src/loaders/), and service workflows in
