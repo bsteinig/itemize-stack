@@ -6,6 +6,14 @@ features lives in [docs/deployment.md](deployment.md). Product intent lives in
 [docs/context/](context/). When code and this document disagree, verify the
 implementation and update whichever is wrong.
 
+## Bulk add inventory
+
+Adding an item to the bulk-add draft resets the item form, including its required
+location. The location selector returns to **Select a location**; select a
+location for each new item. The same existing or newly drafted location can be
+selected again without switching to another option first. **Add Item** is enabled
+only when both a name and a location are set.
+
 ## Checkout and return reminders
 
 Items can be checked out from the phone inventory list, item details, or the
