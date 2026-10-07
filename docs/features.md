@@ -28,10 +28,17 @@ workspace.
   and are stored as UTC instants.
 - Reminders require an explicit selection and a return time, and default off
   server-wide (see [push configuration](deployment.md#return-reminders-and-web-push)).
-- The durable **Notifications** page is separate from the transient activity
-  inbox: reminders survive reloads and server restarts. Returning, rescheduling,
+- **Inbox** shows saved return reminders separately from recent session activity.
+  Device push preferences and subscribed-device management live in
+  **Settings → Notifications**. Clearing activity does not clear saved reminders,
+  which survive reloads and server restarts. Returning, rescheduling,
   reading a reminder, or losing workspace access prevents pending push delivery
   when the worker next revalidates it.
+- Reminder pagination is centered and hidden on an empty or partial first page.
+  Later pages retain navigation, including when empty or loading.
+- Main navigation is ordered **Dashboard**, **Search**, **Analytics**, **Graph**,
+  then **Checked out**. The former `/notifications` page remains accessible for
+  existing links.
 - Push is best-effort, not an alarm or guaranteed delivery service.
 - Workspace exports use format 1.3 to preserve checkout history. Imports assign
   checkout actors to the importing user and never import notification schedules
