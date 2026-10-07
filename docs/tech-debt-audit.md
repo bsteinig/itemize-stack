@@ -70,22 +70,22 @@ root causes:
 - `schema.ts` (894) could be split per domain and re-exported.
 
 ### Frontend
-- **Two invalidation systems.** `lib/invalidation-registry.ts` (888 lines, hand-written per-mutation
+- ✅ **Addressed 2026-10-06.** **Two invalidation systems.** `lib/invalidation-registry.ts` (888 lines, hand-written per-mutation
   strategies) *plus* 14 files calling `invalidateQueries` directly, including route files and
   member hooks. Make the registry declarative (a mutation→key-factory map) and lint-ban direct
   `invalidateQueries` outside it.
-- **Query keys bypassed**: 14 files use inline `queryKey: [...]` despite `lib/query-keys.ts`.
+- ✅ **Addressed 2026-10-06.** **Query keys bypassed**: 14 files use inline `queryKey: [...]` despite `lib/query-keys.ts`.
   Add an ESLint `no-restricted-syntax` rule.
-- **GraphQL calls outside hooks**: `providers/app-context.tsx`, `workspace-settings.tsx`,
+- ✅ **Addressed 2026-10-06.** **GraphQL calls outside hooks**: `providers/app-context.tsx`, `workspace-settings.tsx`,
   `create-workspace-dialog.tsx`, `mode-toggle.tsx`, `routes/_app/_layout/out.tsx`, `onboarding.tsx`.
-- **Route files are feature modules**: `add.tsx` 937, `items/index.tsx` 767, `items/$id.tsx` 732,
+- **Route files are feature modules** (detail pages ✅ addressed 2026-10-06): `add.tsx` 937, `items/index.tsx` 767, `items/$id.tsx` 732,
   `ingest.tsx` 724, `tags/$id.tsx` 615. The detail pages (item/tag/category/location) are drifting
   copies of loading, actions, delete, record-view, and relation tabs. Extract an
   `EntityDetailShell` with per-entity config, and keep routes as thin composition.
-- **Two data tables**: `PaginatedDataTable` (408) has one consumer (`items/index.tsx`), while
+- ✅ **Addressed 2026-10-06.** **Two data tables**: `PaginatedDataTable` (408) has one consumer (`items/index.tsx`), while
   `GenericDataTable` (600, 7 consumers) already supports server pagination. Delete the
   paginated one.
-- **Three type homes**: `src/types/*`, `src/data/types/*`, generated `src/graphql/graphql.ts`,
+- ✅ **Mostly addressed 2026-10-06** (see the item 5 work log). **Three type homes**: `src/types/*`, `src/data/types/*`, generated `src/graphql/graphql.ts`,
   plus hook-local types (e.g. `use-items-with-filters.ts:94` declares another `Item`). Collapse
   to generated types plus one `types/` folder for intentional domain mappings.
 - `graph.tsx` is the `any`/`eslint-disable` hotspot. Isolate the force-graph adapter with typed nodes and edges.
@@ -111,7 +111,7 @@ root causes:
 2. ~~Delete legacy: standalone docker files, stale docs, dead repo functions, unused deps, UI placeholders~~ (done; see below).
 3. ~~Reconcile AGENTS.md/README/deployment.md into one source of truth; add `repo/README.md` and frontend data-layer conventions~~ (done; see below).
 4. Backend: error taxonomy + resolver wrappers → split `resolvers.ts`/`schema.ts` by domain.
-5. Frontend: query-key and invalidation lint rules → declarative registry → `EntityDetailShell` → delete `PaginatedDataTable` → unify types.
+5. ~~Frontend: query-key and invalidation lint rules → declarative registry → `EntityDetailShell` → delete `PaginatedDataTable` → unify types~~ (done; see below).
 6. Scoped-by-construction repo lookups plus cross-workspace negative tests.
 
 ---
@@ -223,3 +223,131 @@ root causes:
 - Unscoped `findItemById`/`findCategoryById`/`findLocationById` rely on each
   caller to check `workspaceId` (P1 "scoped-by-construction" item).
 - `getDb()` is just an async wrapper around `getDbSync()`; 117 call sites.
+
+## Item 5 work log (2026-10-06)
+
+`itemize-web` only, built against the current GraphQL schema. There are no schema
+changes, and errors are still read from `errors[0].message`.
+
+**Done**
+- **Lint rules** (`eslint.config.js`). `no-restricted-syntax` bans:
+  - inline query keys: `queryKey: [...]`, `… as const`, and `const queryKey = [...]`;
+  - `invalidateQueries`, `refetchQueries`, `resetQueries`, and `removeQueries` outside
+    `lib/invalidation-registry.ts`.
+
+  `no-restricted-imports` keeps `@/lib/graphql-client` inside `src/hooks/` and
+  `src/lib/`. Tests are exempt.
+- **Query keys.** The 14 inline keys now come from factories that produce identical key
+  values, so prefix invalidation is unchanged. The widened selector also caught
+  `use-items-paginated.ts`. New factories:
+  - `workspaceKeys.currentForUser` and `workspaceKeys.welcome`;
+  - `memberKeys`;
+  - `recentViewKeys.filtered`;
+  - `dashboardKeys.recentActivityList` and `dashboardKeys.categoryStatsList`;
+  - `itemKeys.paginatedPage`.
+- **Direct invalidations.** All 13 sites now go through registry events, usually behind a hook:
+  - `useRefreshPipelineRun` and `useRefreshScan`;
+  - member add/remove, record view, reminder read, and push settings;
+  - workspace import and switch, using a full-cache `ALL_QUERIES` sentinel;
+  - detail-page bulk delete, where `useDeleteItem` now accepts the containing category,
+    location, or parent.
+- **GraphQL calls moved into hooks:**
+  - the app-context bootstrap → `useAppContextWorkspaces`;
+  - default workspace and theme → `useUpdateDefaultWorkspace` and `useUpdateTheme`;
+  - checkout workspace context → `useCheckoutWorkspaceContext`;
+  - notification push mutations → `useUpdateDevicePush` and `useRemovePushDevice`;
+  - the duplicated create-workspace flows in onboarding and the dialog →
+    `useCreateDefaultWorkspace`.
+
+  Codegen was regenerated because `graphql()` documents moved; the duplicate
+  `UpdateDefaultWorkspace` document is gone.
+- **Declarative registry.** `lib/invalidation-registry.ts` (888 → 689 lines, mostly
+  data) maps each `MutationType` to rules. A single `contextFor()` normalizes ids from
+  the response and variables. `lib/debounced-invalidation.ts` is folded in as a
+  `debounced` rule (`updateItem` history), so that file is deleted. The public API is
+  unchanged, except that `invalidate()` and `InvalidationBatch.execute()` now return
+  promises. Characterization tests captured every mutation's keys from the old
+  implementation first; `invalidation-registry.test.ts` pins them, plus tests for the
+  sentinel, debounce, and batch.
+- **`EntityDetailShell`** (`components/shared/entity/`):
+  - The shell owns loading, not-found, recent views, and the page column.
+  - `EntityDetailPage` uses per-entity configs (`item`/`category`/`locationDetailConfig`)
+    to wire the header, `useEntityActions`, the delete dialog, permissions, and label
+    printing.
+  - Category and location share `EntityItemsCard` and `EntitySummaryCards`.
+  - Item sections moved to `components/items/item-detail-sections.tsx`.
+  - Tags use the shell frame and one `TaggedRelationTab` in place of three copied
+    tabs. The tag header and the "Loading tag..." text are unchanged.
+
+  Route sizes: items 709 → 89 lines, tags 615 → 328, categories 232 → 54,
+  locations 280 → 71.
+- **`PaginatedDataTable` deleted.** `GenericDataTable` gained opt-in props:
+  `serverSorting`, `isLoading` (skeleton rows), `isFetching`, `emptyMessage`,
+  `showFilter`, and `pageSizeOptions`. Its other consumers are unchanged. `/items`
+  keeps its URL-driven page, size, and sort, the 10–100 page sizes, the empty copy,
+  and TanStack's first-row-preserving page-size math.
+- **Types:**
+  - `data/types/*` moved into `types/`; `@/data` now holds only transformers and
+    fragments.
+  - The legacy `types/{item,category,location}.ts` and `BaseEntity` are deleted. Shared
+    columns read the new `EntityRow`.
+  - `PaginatedItem` moved to `types/item.ts` and types the item columns, which removed
+    casts.
+  - `CategoryItemData` and `LocationItemData` became one `ItemSummaryData`.
+  - The tag shapes and a shared `PageInfo` (previously defined twice) moved to
+    `types/tag.ts` and `types/pagination.ts`.
+  - `use-items-with-filters` returns `ItemData` instead of its own `Item`.
+  - Hook-local `*Input` types (items ×2, categories, locations, workspaces, bulk
+    update, metadata ×5) were replaced with the generated inputs.
+    `MetadataFieldType` is now derived from the generated enum.
+- `src/hooks/README.md` was rewritten: registry, lint rules, and type homes. The
+  resolved exceptions were removed.
+
+**Intentional behavior changes**
+- On `/items`, the row checkboxes now select rows and the "N of M row(s) selected"
+  count updates. Previously they did nothing. There are still no bulk actions there.
+- `applyTag` now refreshes the tag's own detail. It used to build `['tag', <tag instance id>]`,
+  which never matched a query.
+- Onboarding now invalidates the whole cache after creating the first workspace, as
+  the dialog already did. This isn't user-visible.
+- Detail-page bulk deletes refresh the containing detail as each item's delete
+  succeeds, rather than once after all of them.
+- `/items` table: the selection column picks up `GenericDataTable`'s first-cell `w-8`
+  width.
+
+**Checks run** (after each step): `pnpm --dir itemize-web check`, `test`, and
+`build`, all passing. Tests went from 29 files / 146 tests to 35 files / 242 tests.
+
+New suites:
+- invalidation registry;
+- `EntityDetailShell` and `EntityDetailPage` (jsdom);
+- `TaggedRelationTab`;
+- `useBulkDeleteItems`;
+- `GenericDataTable` server mode.
+
+`import-modal.test.tsx` now mocks `@iconify/react`, as two other suites already do.
+The icon loader fetched over the test's stubbed `fetch` and could set state after
+teardown, which became flaky once timings shifted.
+
+`scripts/check-schema-drift.sh`: the regenerated artifacts match the backend schema.
+It reports only that they are not yet committed. Running it needs
+`pnpm --dir itemize-graphql install`, which installs dependencies only.
+
+The UI was not exercised in a real browser: no dev API was running, and `./dev.sh`
+was off-limits. Coverage is jsdom render tests only.
+
+**Deferred**
+- About 50 hook files still use plain-string operations. Until they move to
+  `graphql()`, several `types/` view types restate shapes codegen would produce:
+  `Metadata`, `PageInfo`, `ItemPlacementChange`, search results, recent views, and
+  `WorkspaceMember`.
+- `EntityItemsCard` still casts item columns to its row type: category and location
+  summaries don't carry every `PaginatedItem` field.
+- Still large: `add.tsx` and `ingest.tsx`. Not started: the `graph.tsx` adapter and
+  the hardcoded color classes.
+- `ServerPaginationConfig.isLoading` is still unused by `GenericDataTable`. The
+  item-detail contained-items table passes it, but showing skeletons there would be
+  a visible change.
+- Not yet run: a real-browser pass over the item, category, location, and tag detail
+  pages and `/items`, against `./dev.sh --seed`.
+
