@@ -52,12 +52,14 @@ credentials, Traefik networking, pulling images, updates, and verification.
 
 Mounted by the root production and development Compose files into
 `/docker-entrypoint-initdb.d`. PostgreSQL runs it when initializing an empty
-database volume. It enables `pg_trgm` and attempts optional `pg_textsearch`
-support where available. Schema migrations are separate and run in the app
-container's entrypoint during production startup.
+database volume. The file is now a comment-only compatibility stub: backend
+migrations own search extensions and indexes for both fresh and existing
+databases, and `dev.sh` no longer reapplies initialization SQL.
 
-Existing PostgreSQL volumes do not rerun initialization scripts automatically;
-external databases must have their required extensions provisioned separately.
+Production migrations run in the app container's entrypoint. Optional extension
+binaries and preload settings remain operator-provisioned; see
+[search installation](../docs/deployment.md#search-installation) for permissions
+and late BM25 enablement.
 
 ## Production Backups
 

@@ -283,9 +283,9 @@ If GHCR rejects the pull, run `docker login ghcr.io` with an account or token
 that can read the package.
 
 At startup, the app entrypoint runs the bundled Drizzle migrations and refuses
-to start if they fail. PostgreSQL initialization scripts under
-`scripts/postgres/` run only when Docker initializes an empty database volume;
-they provision `pg_trgm` and optional `pg_textsearch` support.
+to start if they fail. Migrations own search extensions and indexes on both
+fresh and existing databases. `scripts/postgres/init-extensions.sql` is a
+comment-only compatibility stub; it no longer installs or repairs search objects.
 
 The migration history is append-only. Do not regenerate, squash, or change the
 timestamp of a migration after an image containing it has been deployed.
@@ -293,7 +293,62 @@ Drizzle decides which PostgreSQL migrations to run from those timestamps, so a
 rewritten baseline can be treated as new and collide with tables that the
 earlier baseline already created.
 
-Verify:
+### Search installation
+
+The bundled PostgreSQL 16 image uses full-text search and `pg_trgm`. Migrations
+install required `pg_trgm` and maintain the search columns/indexes; startup does
+not rely on a second initialization-script repair path.
+
+The migration role needs database/schema creation privileges and ownership of
+application objects. `pg_trgm` is a trusted extension, normally installable with
+database `CREATE`, but a managed provider must also permit it. Required-extension
+or unexpected permission/DDL failures stop migration rather than silently
+starting a partially configured application.
+
+Migration `0011_search_installation` removes the legacy `fts_setup_trigger` and
+its `setup_bm25_on_table_create` function. If an older installation has these
+objects, the migration must run with the owning superuser/DBA's authority.
+Arrange this with the database administrator before deploying; do not edit
+applied migration history or delete the existing database volume.
+
+**Optional BM25.** PostgreSQL 17+ with compatible `pg_textsearch` binaries can
+enable BM25 name ranking alongside the existing full-text/trigram matches.
+The default PostgreSQL 16 image does not include it and remains supported.
+PostgreSQL version alone is insufficient: the extension must be available,
+`pg_textsearch` must be in `shared_preload_libraries`, and PostgreSQL must be
+restarted after changing that setting. Extension installation requires
+superuser/provider-approved rights; index creation requires table ownership.
+
+Migrations call `public.itemize_install_optional_search()` to install/reconcile
+the optional extension and all three BM25 indexes. Missing binaries or preload
+leave optional installation unavailable; other permission/DDL failures are
+surfaced. The function uses invoker rights, not `SECURITY DEFINER`: access to
+the function does not grant extension/index privileges.
+
+For late enablement, first provision binaries and preload configuration and
+restart PostgreSQL through the installation's reviewed operational procedure.
+Then run, against the intended application database as the authorized role:
+
+```sql
+SELECT public.itemize_install_optional_search();
+```
+
+A `true` result confirms installation/reconciliation succeeded; `false` means
+the optional prerequisites are unavailable. Restart the application afterward
+because search capability detection is cached per database handle.
+
+**Do not remove preload while BM25 indexes remain installed.** PostgreSQL can
+fail query planning even for fallback SQL in that state. Disabling BM25 requires
+a DBA-managed index downgrade before removing preload, not just changing an
+application setting.
+
+For isolated verification, `pnpm --dir itemize-graphql test:postgres` exercises
+the PostgreSQL 16 fallback. `pnpm --dir itemize-graphql test:postgres:bm25` builds
+a reusable test image with pinned `pg_textsearch` 1.5.1 on PostgreSQL 17 and runs
+fresh/upgrade, ranking, and preload checks. It requires Docker and network access
+for the build; its databases/containers are disposable and do not use live data.
+
+### Verify installation
 
 1. The public HTTPS URL loads and login works.
 2. An inventory query succeeds.
@@ -402,9 +457,11 @@ The Azure script does not support external PostgreSQL providers.
 ## External PostgreSQL
 
 Set `DATABASE_URL` to the provider's complete PostgreSQL connection string,
-including required TLS options. Provision `pg_trgm` separately because the
-bundled initialization scripts do not run against external databases. The app
-database role must be able to apply migrations.
+including required TLS options. The app database role must be able to apply
+migrations and install permitted required extensions, or a provider-approved
+administrator must pre-provision them. See [search installation](#search-installation)
+for `pg_trgm`, optional BM25, and legacy trigger ownership requirements; external
+databases follow the same migration-owned path as the bundled service.
 
 Setting `DATABASE_URL` redirects only the app. The bundled PostgreSQL service
 still starts and remains an app startup dependency in the base Compose file.

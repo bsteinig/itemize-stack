@@ -14,6 +14,22 @@ location for each new item. The same existing or newly drafted location can be
 selected again without switching to another option first. **Add Item** is enabled
 only when both a name and a location are set.
 
+Enter in the metadata-field or select-option builder adds that field or option,
+not its enclosing category. Enter in an ordinary entity field still adds the
+entity to the draft.
+
+**Save All** creates categories and their property definitions/options first,
+then locations, then items and their property values. These writes are not a
+transaction. A creation failure stops remaining creations; a property-value
+failure is reported while later property writes continue. Already saved changes
+are not rolled back or automatically retried.
+
+If any write fails, a summary shows the saved entity counts and individual
+property failures. The draft remains visible, and saving again is blocked until
+the user acknowledges the result. **Finish** clears the draft and returns to the
+dashboard. A fully successful save retains the usual success message and
+dashboard navigation.
+
 ## Checkout and return reminders
 
 Items can be checked out from the phone inventory list, item details, or the
@@ -73,6 +89,20 @@ iPad use **Share → Add to Home Screen**.
   authenticated pages, inventory, media, or API responses, and offline edits are
   not queued.
 - An available update waits for explicit reload confirmation.
+
+## Workspace transfer
+
+Workspace ZIP exports contain inventory, including trash, tags, metadata,
+checkout history, and optional item history. The default export reads one
+consistent database snapshot before streaming the archive. Existing archive
+versions remain importable; import remaps IDs and assigns ownership to the
+importing user.
+
+Create-mode import makes a new workspace. Replace-mode import is atomic and
+refuses a target containing image records because ZIP exports do not include
+media. Concurrent image writes and replacement retain workspace locking; this
+is not an image migration tool. Use a matching database/media
+[backup](deployment.md#backups-and-restore) for full recovery.
 
 ## Add from photo
 
