@@ -98,16 +98,7 @@ start_postgres() {
     echo "Postgres is already running."
   fi
 
-  # Ensure search extensions & indexes exist (idempotent)
-  # The Docker entrypoint only runs init scripts on first volume creation,
-  # so we always apply this to cover existing volumes.
-  echo "Ensuring Postgres extensions and search infrastructure..."
-  docker exec itemize-postgres-dev psql -U itemize -d itemize \
-    -f /docker-entrypoint-initdb.d/init-extensions.sql >/dev/null 2>&1 || {
-    echo "Warning: init-extensions.sql had errors (pg_textsearch unavailable is expected on PG < 17)"
-  }
-
-  # Run migrations
+  # Migrations own search extensions and indexes for fresh and existing volumes.
   echo "Running database migrations..."
   export DATABASE_URL="postgresql://itemize:itemize@localhost:5432/itemize"
   (cd itemize-graphql && pnpm db:migrate)
