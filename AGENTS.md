@@ -7,13 +7,15 @@ feature or workflow behaves as described in older documents.
 
 ## Repository Boundaries
 
-This is a stack repository with two Git submodules, not a single pnpm workspace.
-The submodules have independent histories, dependencies, and lockfiles.
+This is a stack repository with three Git submodules, not a single pnpm
+workspace. The submodules have independent histories, dependencies, and
+lockfiles.
 
 | Location | Responsibility |
 | --- | --- |
 | [itemize-graphql/](itemize-graphql/) | Fastify/Mercurius API, authentication, PostgreSQL persistence, media processing |
 | [itemize-web/](itemize-web/) | React/Vite client, TanStack Router and Query, UI components |
+| [itemize-iOS/](itemize-iOS/) | Native SwiftUI client; currently the web feature parity spec and work packages ([AGENTS.md](itemize-iOS/AGENTS.md)) |
 | [dev.sh](dev.sh), [gateway/](gateway/) | Local service orchestration and nginx proxy |
 | [Dockerfile](Dockerfile), [docker/](docker/), [docker-compose.prod.yml](docker-compose.prod.yml) | Unified production image, entrypoint, and deployment |
 | [scripts/](scripts/) | Proxy, installation, backup, and maintenance utilities |
