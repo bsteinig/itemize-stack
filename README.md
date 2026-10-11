@@ -2,8 +2,9 @@
 
 Itemize is a workspace-scoped personal inventory application for items,
 categories, locations, tags, nested containment, and images. This repository
-ties together the GraphQL backend and React frontend (Git submodules), local
-development orchestration, and the unified production image.
+ties together the GraphQL backend, the React web client, and the native iOS
+client (Git submodules), local development orchestration, and the unified
+production image.
 
 ## Repository structure
 
@@ -11,6 +12,7 @@ development orchestration, and the unified production image.
 | --- | --- |
 | `itemize-graphql/` | Backend: Fastify, Mercurius, Drizzle, PostgreSQL, Better Auth |
 | `itemize-web/` | Frontend: React, Vite, TanStack Router and Query |
+| `itemize-iOS/` | Native iOS client (SwiftUI); in specification for web feature parity |
 | `dev.sh`, `gateway/` | Local development orchestration and nginx proxy |
 | `Dockerfile`, `docker/`, `docker-compose.prod.yml` | Unified production image and deployment |
 | `scripts/` | Proxy, quality-check, backup, and maintenance scripts |
@@ -35,6 +37,7 @@ Each topic has one owner. Link to it instead of repeating it.
 | Backend data-access conventions | [itemize-graphql/src/repo/README.md](itemize-graphql/src/repo/README.md) |
 | Frontend commands and checks | [itemize-web/README.md](itemize-web/README.md) |
 | Frontend data-layer conventions | [itemize-web/src/hooks/README.md](itemize-web/src/hooks/README.md) |
+| iOS client, parity spec, and work packages | [itemize-iOS/README.md](itemize-iOS/README.md) |
 | Development proxy | [gateway/README.md](gateway/README.md) |
 | Scripts | [scripts/README.md](scripts/README.md) |
 | Known technical debt | [docs/tech-debt-audit.md](docs/tech-debt-audit.md) |

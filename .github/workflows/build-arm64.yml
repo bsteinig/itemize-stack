@@ -21,11 +21,19 @@ jobs:
       packages: write
 
     steps:
-      - name: Checkout repository (with submodules)
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-          token: ${{ secrets.SUBMODULE_TOKEN }}
+          persist-credentials: false
+
+      # The image needs only the backend and web submodules; itemize-iOS is not
+      # part of the build context (see .dockerignore), so CI never needs access to it.
+      - name: Checkout image submodules
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: >-
+          git -c "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf=https://github.com/"
+          submodule update --init --depth 1 itemize-graphql itemize-web
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

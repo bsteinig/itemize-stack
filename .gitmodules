@@ -4,3 +4,6 @@
 [submodule "itemize-graphql"]
 	path = itemize-graphql
 	url = https://github.com/bsteinig/itemize-graphql.git
+[submodule "itemize-iOS"]
+	path = itemize-iOS
+	url = https://github.com/bsteinig/itemize-iOS.git

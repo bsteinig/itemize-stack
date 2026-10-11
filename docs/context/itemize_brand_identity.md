@@ -17,39 +17,73 @@ This document defines the visual identity, tone, and values of the Itemize brand
 ---
 
 ## 2. Typography
-- **Display Font (Branding):** Space Grotesk
-- **Primary Font (UI & Copy):** Geist Sans
-- **Monospace Font (Metadata, Tags):** Geist Mono
+The implemented web client is the reference (`itemize-web/index.html`,
+`itemize-web/src/styles.css`).
 
-Use Geist Sans for all interface labels, headings, and content. Use Geist Mono for inline metadata keys, technical data, and field types.
+- **UI and copy (web):** DM Sans (400–700), falling back to the system UI font.
+- **Display (web):** Fraunces, used sparingly through the `font-display`
+  utility (for example, photo-review page titles).
+- **Monospace:** the platform monospace stack, for scan codes, metadata keys,
+  JSON, and other technical values.
+- **Native apps:** use the platform system font (SF Pro on Apple platforms) with
+  Dynamic Type, and its monospaced variant where the web uses monospace. Do not
+  bundle web fonts in native apps.
+
+Earlier drafts specified Space Grotesk and Geist Sans/Mono; they are not used.
 
 ---
 
 ## 3. Color Palette
-| Use Case          | Color Name       | Hex       |
-|------------------|------------------|-----------|
-| Primary Accent   | Emerald Green    | `#00B37E` |
-| Secondary Accent | Deep Blue        | `#1C3FAA` |
-| Surface BG       | Light Gray       | `#F8F9FB` |
-| Text Primary     | Charcoal         | `#2D2D2D` |
-| Hover/Outline    | Soft Indigo      | `#E2E8F0` |
+Colors are defined as OKLCH design tokens in `itemize-web/src/styles.css`
+(`:root` for light, `.dark` for dark); that file is the source of truth. Hex
+values below are sRGB conversions for reference and native asset catalogs.
+
+| Token | Use | Light | Dark |
+|------------------|------------------|-----------|-----------|
+| `primary` (cobalt) | Primary accent, links, focus | `#1F5DC2` | `#5F97F4` |
+| `background` | App background | `#F9FAFB` | `#0C0D10` |
+| `card` | Surfaces | `#FFFFFF` | `#141619` |
+| `foreground` | Primary text | `#13161C` | `#F2F4F5` |
+| `muted-foreground` | Secondary text | `#595E66` | `#9DA2A9` |
+| `destructive` | Destructive actions | `#D73337` | `#F3625D` |
+| `border` | Separators, outlines | `#DBDEE1` | 10% light overlay |
+
+Semantic families (light foreground shown; each has a tinted `-bg` variant and
+dark values in `styles.css`):
+
+| Family | Values |
+|------------------|------------------|
+| Status | success `#27713D`, info `#006E9A`, warning `#975800`, error `#BA3535` |
+| Entity types | item `#3065BE`, category `#6F4FA1`, location `#256D4C` |
+| Charts | cobalt `#346ECD`, teal `#2FA094`, amber `#DE9C31`, violet `#8864C0`, slate `#738292` |
+| Item condition, member role | `--color-condition-*`, `--color-role-*` in `styles.css` |
+
+User-chosen colors for tags, select options, and entity assets come from the
+19-color preset palette in `itemize-web/src/constants/colors.ts`
+(default `#3B82F6`).
+
+Earlier drafts specified an Emerald Green (`#00B37E`) primary with a Deep Blue
+secondary; they are not used.
 
 ---
 
 ## 4. Iconography
-- Use a consistent **duotone icon** set (e.g., Lucide or Tabler)
-- Each object type (item, category, location) should have its own icon
-- Avoid decorative icons—icons must convey semantic meaning
+- **Lucide** outline icons throughout (rendered on the web through Iconify,
+  `itemize-web/src/lib/icons.ts`). Stored entity icons are Lucide names, so
+  native clients must render Lucide glyphs, not approximations.
+- Each object type has its own icon: item `box`, category `folder`, location
+  `map-pin`.
+- Icons must convey meaning; avoid decorative icons.
 
 ---
 
 ## 5. Logo
-- **Layout**: Icon + Wordmark
-- **Icon Concept**: Minimalist box with radiating lines (symbolizing scanning, structure, and containers)
-- **Variants**:
-  - Full logo (horizontal)
-  - Stacked (icon above wordmark)
-  - Icon only (favicon, app launcher)
+- **Concept:** a minimalist box with radiating lines (scanning, structure, and
+  containers).
+- **Current assets:** the app icons in `itemize-web/public/` (`logo512.png`,
+  `logo-maskable.png`, Apple touch icons, `favicon.ico`). Native app icons should
+  derive from these.
+- **Variants to produce as needed:** full horizontal logo, stacked, icon only.
 
 ---
 
@@ -78,16 +112,8 @@ Use Geist Sans for all interface labels, headings, and content. Use Geist Mono f
 
 ---
 
-## 8. Visual Examples
-To be used in Figma:
-- Color token swatches
-- Typography styles (Headings, Body, Metadata blocks)
-- Component mockups using Geist fonts and color system
-- Logo variants
-
----
-
-## 9. Next Steps
-- Generate logo concepts using DALL·E prompt or icon generator
-- Build Figma brand board with palette, typography, and components
-- Create responsive landing page draft using branding system
+## 8. Keeping This Guide Current
+The shipped web client is canonical for visual identity. When tokens,
+typography, or icons change in `itemize-web`, update this guide in the same
+change. Native clients map the same tokens (see the iOS parity spec's design
+system foundation, `itemize-iOS/docs/parity/foundations/F06-design-system.md`).

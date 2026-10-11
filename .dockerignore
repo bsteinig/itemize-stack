@@ -11,3 +11,4 @@ itemize-web/data
 **/*.log
 logs
 .playwright-mcp
+itemize-iOS
