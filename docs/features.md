@@ -109,6 +109,10 @@ is not an image migration tool. Use a matching database/media
 The **Add from photo** page defaults to open-ended extraction, which may propose
 new categories and locations for review.
 
+Item crops use the photo's EXIF-corrected orientation and dimensions, including
+portrait phone photos. This applies to open-ended, guided, and check-with-photo
+runs.
+
 **Open-ended review.** Accepted items with the same new category or location
 name share that category or location within the photo (ignoring case and extra
 whitespace). Existing workspace categories and locations are used only when
