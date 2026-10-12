@@ -72,7 +72,21 @@ stops the application processes and proxy; PostgreSQL keeps running. To stop it:
 `docker compose -f docker-compose.dev-postgres.yml down`.
 
 `./dev.sh --reset-db` drops and recreates the development database and destroys
-all of its data.
+all of its data before starting the full stack. Development data is disposable,
+but resets are always opt-in; normal startup and seeding preserve existing data.
+
+To wipe the database, recreate PostgreSQL, and apply migrations **without**
+seeding or starting the API, web client, codegen watcher, or proxy:
+
+```bash
+# Stop any running dev.sh session first.
+./dev.sh --reset-db-only
+./dev.sh --seed          # when ready to reseed and start the application
+```
+
+Both reset options remove only the development Compose database volume; uploaded
+media files on disk are left untouched. Neither option can be combined with
+`--seed`.
 
 ### Development fixtures
 

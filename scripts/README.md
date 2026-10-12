@@ -41,6 +41,12 @@ Prints the backend GraphQL schema, regenerates the `itemize-web` artifacts into 
 temporary directory, and fails if the committed `itemize-web/schema.graphql` or
 `itemize-web/src/graphql/` differ. Never modifies the working tree.
 
+### test-dev.sh
+
+`bash scripts/test-dev.sh` checks opt-in database reset behavior, reset-only
+command ordering, incompatible flags, and failure propagation with mocked Docker
+and pnpm commands. It never resets or connects to a database or starts app services.
+
 ## Production Deployment
 
 There is no `deploy-local.sh` helper. Deploy the unified app image and PostgreSQL
