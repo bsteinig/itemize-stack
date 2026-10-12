@@ -6,6 +6,41 @@ features lives in [docs/deployment.md](deployment.md). Product intent lives in
 [docs/context/](context/). When code and this document disagree, verify the
 implementation and update whichever is wrong.
 
+## Authentication
+
+The web client uses Better Auth's HttpOnly session cookies. Native clients use
+signed bearer tokens against the same server-side sessions; existing browser
+sessions and cookie CSRF protections are unchanged.
+
+- `POST /api/auth/sign-up/email` (`name`, `email`, `password`) and
+  `POST /api/auth/sign-in/email` (`email`, `password`) return the signed token in
+  the `set-auth-token` response header. Use that header, not the unsigned `token`
+  in the JSON body: unsigned bearer tokens are rejected.
+- Native clients store the token in the Keychain, scoped to the server origin,
+  and send `Authorization: Bearer <token>` on auth, GraphQL, image, photo upload,
+  workspace transfer, reminder, and push requests. Send no cookies and do not
+  forward credentials to other origins. No fabricated `Origin` header is needed.
+- `GET /api/auth/get-session` returns `{ session, user }` or `null`. Active
+  sessions slide using Better Auth's existing expiry policy without changing
+  the token; there is no separate JWT or refresh-token flow.
+- `POST /api/auth/sign-out` with the bearer header and `{}` revokes that session,
+  including cookie access to the same session. Native clients also clear their
+  local credentials and user-scoped caches even if the request fails.
+- Protected REST endpoints return HTTP 401 for missing, expired, revoked, or
+  invalid sessions. Protected GraphQL fields return `UNAUTHENTICATED` errors
+  (normally HTTP 200). Clients must also treat a `null` get-session result as
+  signed out. Bearer auth does not bypass workspace membership or role checks.
+
+No database migration or new configuration is required. Deploy the updated
+backend to enable bearer auth; older backends do not emit `set-auth-token`.
+Preserve `BETTER_AUTH_SECRET` so existing signed sessions remain valid.
+Cloudflare Access credentials, where required, are separate from Itemize auth.
+
+Verification: `pnpm --dir itemize-graphql test:postgres -t 'Bearer authentication|PostgreSQL Better Auth cookie lifecycle'`
+uses a throwaway PostgreSQL container and exercises both transports. Photo
+extraction uses a mocked provider, and media is stored in memory; no real
+inventory, uploads, or provider credentials are used.
+
 ## Bulk add inventory
 
 Adding an item to the bulk-add draft resets the item form, including its required
