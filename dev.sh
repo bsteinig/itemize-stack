@@ -9,13 +9,15 @@ mkdir -p logs
 
 VERBOSE=false
 RESET_DB=false
+RESET_DB_ONLY=false
 SEED_DEV=false
 
 usage() {
-  echo "Usage: $0 [-v|--verbose] [--seed] [--reset-db]"
+  echo "Usage: $0 [-v|--verbose] [--seed] [--reset-db|--reset-db-only]"
   echo "  -v, --verbose  Stream all output to terminal instead of log files"
   echo "  --seed         Populate deterministic local UI development fixtures"
   echo "  --reset-db     Drop and recreate the dev database (destroys all data)"
+  echo "  --reset-db-only  Reset and migrate Postgres, then exit without seeding or starting app services"
   exit 0
 }
 
@@ -28,6 +30,11 @@ while [[ $# -gt 0 ]]; do
       ;;
     --reset-db)
       RESET_DB=true
+      shift
+      ;;
+    --reset-db-only)
+      RESET_DB=true
+      RESET_DB_ONLY=true
       shift
       ;;
     --seed)
@@ -45,7 +52,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if $SEED_DEV && $RESET_DB; then
-  echo "Error: --seed cannot be combined with --reset-db."
+  echo "Error: --seed cannot be combined with --reset-db or --reset-db-only."
   echo "Run the commands separately so destructive reset behavior remains explicit."
   exit 1
 fi
@@ -66,19 +73,10 @@ preflight_seed() {
 # Reset the database by dropping and recreating the volume
 reset_db() {
   echo "Resetting dev database..."
-  
-  # Stop postgres if running
-  if docker ps --format '{{.Names}}' | grep -q '^itemize-postgres-dev$'; then
-    echo "Stopping Postgres container..."
-    docker compose -f docker-compose.dev-postgres.yml down
-  fi
-  
-  # Remove the volume
-  if docker volume ls --format '{{.Name}}' | grep -q '^itemize-stack_postgres-dev-data$'; then
-    echo "Removing database volume..."
-    docker volume rm itemize-stack_postgres-dev-data
-  fi
-  
+
+  # Compose owns the dev volume name, including any project-name override.
+  docker compose -f docker-compose.dev-postgres.yml down --volumes
+
   echo "Database reset complete. It will be recreated on next start."
 }
 
@@ -188,6 +186,12 @@ preflight_seed
 # Reset DB if requested
 if $RESET_DB; then
   reset_db
+fi
+
+if $RESET_DB_ONLY; then
+  start_postgres
+  echo "Dev database reset and migrated. No fixtures seeded or app services started."
+  exit 0
 fi
 
 start_services
