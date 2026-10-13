@@ -71,6 +71,17 @@ Items can be checked out from the phone inventory list, item details, or the
 quick-edit drawer. **Checked out** shows your active checkouts or the whole
 workspace.
 
+On item detail pages, the item name and description lead. Availability and
+checkout controls sit alongside the category, location, and parent links below
+the header, wrapping onto their own row when space is limited. Available items
+use a secondary, outlined **Check out** action; active checkouts retain their
+return controls and due-date information.
+
+Detail-page descriptions collapse to three lines when they exceed that height
+at the current viewport width. **Show more** reveals the full description;
+**Show less** collapses it again. Inline editing always uses the full text.
+On mobile, the category, location, and parent controls stack at full width.
+
 - Checkout applies to the whole item record, not part of its quantity or its
   contents. It does not change location, containment, or missing/found status.
 - Owners and workspace admins can check out. The checkout user and admins can
