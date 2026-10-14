@@ -189,6 +189,16 @@ proposal unless it is the selected existing container. Review a proposed box
 before individually accepting its contents, or use Accept All; rejecting it
 leaves the contents as standalone items in the chosen location.
 
+**Quantities.** Interchangeable units of the same thing (cosmetic differences
+such as a strap or color aside) are proposed once, with a box per unit and a
+quantity; the thumbnail uses the clearest unit and the photo highlights every
+unit. Containers are never grouped, and photo checks always list each object
+separately. Accepting creates one item with the reviewed quantity. During review,
+**Merge with…** folds other pending items into one (they become its units and
+use its name and details), and **Split** separates units again: merged items
+return as they were, and units the AI grouped become new proposals with their
+own crops.
+
 **Consistency.** The saved run context governs review even after a page reload.
 Review edits are included in Accept All. Acceptance and rejection lock the
 photo's pipeline run in PostgreSQL, so even across API replicas an entire Accept
