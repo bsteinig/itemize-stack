@@ -163,6 +163,10 @@ runs.
 name share that category or location within the photo (ignoring case and extra
 whitespace). Existing workspace categories and locations are used only when
 selected explicitly. This does not merge duplicates created by earlier reviews.
+The **New in this photo** panel lists suggested new categories and locations
+still used by pending items; renaming one, or choosing an existing one instead,
+applies to every pending item using it and is saved with the photo. An item's
+own new-name choice still overrides it.
 
 **Guided review** (**Use existing context**). The client sends `mode=guided` plus
 an existing `categoryId` and `locationId` in the multipart request, and
