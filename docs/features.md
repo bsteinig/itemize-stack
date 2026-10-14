@@ -216,6 +216,19 @@ All batch commits or rolls back together.
 "Check with photo" compares a location or container with one photo and uses the
 same ingestion configuration.
 
+## Suggested category properties
+
+A category page can suggest properties to track (names, types, and choices for
+select properties), based on the category's name and, when it has them, its
+description, existing properties, and recent item names. Suggestions are only a
+draft: choose, rename, retype, or edit choices, then add them together; existing
+property names are skipped. A category created with **Quick Create** opens with
+suggestions already requested, an empty category shows a prompt, and **Suggest
+properties** is available anytime above the property table. Bulk add offers the
+same suggestions while defining a new category. Like photo ingestion, this needs
+`IMAGE_INGESTION_ENABLED=true` and a `GOOGLE_API_KEY`; otherwise the actions are
+hidden.
+
 **Review page.** Identification also returns a short title for the photo (for
 example "Box of cables"), stored on the run and used as the review heading and
 breadcrumb; runs without one show "Photo review". On wide screens the photo stays
