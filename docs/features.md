@@ -192,3 +192,17 @@ All batch commits or rolls back together.
 
 "Check with photo" compares a location or container with one photo and uses the
 same ingestion configuration.
+
+**Review page.** Identification also returns a short title for the photo (for
+example "Box of cables"), stored on the run and used as the review heading and
+breadcrumb; runs without one show "Photo review". On wide screens the photo stays
+beside the list: the item nearest the middle of the list is highlighted, and
+focusing an item or selecting its thumbnail zooms to its box with surrounding
+context. On smaller screens the thumbnail opens the same zoomable view.
+
+Items move from **To review** to **Added to inventory** (showing the saved name,
+category, and location, with a link to the item) or the collapsed **Dismissed**
+list. Accepting or dismissing waits five seconds so it can be undone from the
+row or toast; leaving the review, including **Add another photo** and **Done**,
+saves those waiting decisions immediately, and the browser warns before closing
+or reloading the tab while any are unsaved.
