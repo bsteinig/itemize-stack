@@ -199,6 +199,15 @@ use its name and details), and **Split** separates units again: merged items
 return as they were, and units the AI grouped become new proposals with their
 own crops.
 
+**Regenerate.** **Regenerate…** on a pending item asks the model to look at that
+item again within its existing box, optionally with a short reviewer note (up to
+200 characters, such as "This is a USB-C cable, not Lightning"). It updates the
+name, description, category, and details; the box, thumbnail, placement, and
+quantity stay, and the item's unsaved edits are replaced. Notes are stripped of
+hidden characters and markup and sent as information about the item, not as
+instructions. Each item can be regenerated five times; photo checks can't be
+regenerated. Token usage is added to the photo's totals.
+
 **Consistency.** The saved run context governs review even after a page reload.
 Review edits are included in Accept All. Acceptance and rejection lock the
 photo's pipeline run in PostgreSQL, so even across API replicas an entire Accept
