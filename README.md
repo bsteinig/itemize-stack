@@ -21,6 +21,48 @@ production image.
 The submodules have independent histories, dependencies, and lockfiles; there is
 no root `package.json`.
 
+## V1.0 scope and backlog
+
+[Itemize V1.0](https://github.com/users/bsteinig/projects/5) is the shared GitHub
+Project for `bsteinig/itemize-stack`, `bsteinig/itemize-graphql`, and
+`bsteinig/itemize-web`. **`itemize-iOS` is not part of V1.0.**
+
+V1.0 means Itemize is ready to release confidently to the world as a
+self-hostable tool and to offer as a hosted service in a **closed beta for
+trusted users**. This is a readiness goal, not just a feature milestone: the
+backlog can include features, fixes, user-data handling, security, reliability,
+deployment, documentation, and operational readiness. These are areas to
+evaluate, not a claim that each is complete or a fixed launch checklist.
+Public hosted availability and iOS parity are not V1.0 requirements.
+
+GitHub issues are the durable backlog; the project organizes that work across
+the three repositories. The backlog is intentionally incremental, not an
+exhaustive specification written up front.
+
+- Before starting V1.0 work or filing a follow-up, search the project and
+  relevant repositories' existing issues. Reuse an existing issue rather than
+  duplicating it.
+- File an issue in the repository that owns the work: API, persistence, auth,
+  and backend data handling in `itemize-graphql`; web UI in `itemize-web`;
+  deployment, self-hosting, operations, and cross-repository coordination in
+  `itemize-stack`. Keep existing issues where they are unless a transfer is
+  explicitly agreed.
+- Add V1.0 issues to the project; creating an issue alone does not guarantee
+  project membership. Use the GitHub UI or
+  `gh project item-add 5 --owner bsteinig --url <issue-url>`.
+- Describe the problem or desired outcome, relevant context, and acceptance
+  criteria. Link related issues and dependencies across repositories; use a
+  coordinating stack issue when work needs separate repository-level issues.
+  Record discovered gaps and deferred work in issues, not only chat or TODOs.
+- Keep project status accurate using **Backlog**, **In progress**, and **Done**.
+  Link implementation PRs to their issues, and mark work done only when the
+  acceptance criteria are met. Do not invent priorities, dates, or release
+  commitments that have not been agreed.
+- Keep credentials, personal data, and private beta-user information out of
+  issues and attachments. The project is currently private; agents without
+  access must report that limitation rather than assume the backlog is empty
+  or claim to have updated it.
+
 ## Documentation map
 
 Each topic has one owner. Link to it instead of repeating it.
@@ -28,6 +70,7 @@ Each topic has one owner. Link to it instead of repeating it.
 | Topic | Document |
 | --- | --- |
 | Development setup | This README |
+| V1.0 scope and cross-repository issue tracking | [V1.0 scope and backlog](#v10-scope-and-backlog) |
 | Agent working rules and quality-check commands | [AGENTS.md](AGENTS.md) |
 | Production deployment, upgrades, rollback, troubleshooting | [docs/deployment.md](docs/deployment.md) |
 | Backups and restore | [docs/azure-backups.md](docs/azure-backups.md) |

@@ -5,6 +5,25 @@ categories, locations, tags, nested containment, and images. Use this guide for
 repository-specific working rules; inspect the implementation before assuming a
 feature or workflow behaves as described in older documents.
 
+## V1.0 planning and issue tracking
+
+- The shared backlog is [Itemize V1.0](https://github.com/users/bsteinig/projects/5)
+  for `itemize-stack`, `itemize-graphql`, and `itemize-web`; `itemize-iOS` is
+  excluded from V1.0.
+- V1.0 targets a confidently releasable self-hosted tool and a hosted closed
+  beta for trusted users, including feature work, fixes, user-data handling,
+  and operational readiness, not just feature completion.
+- Follow [V1.0 scope and backlog](README.md#v10-scope-and-backlog): search for
+  existing issues before starting V1.0 work, create or reuse issues in the
+  owning repository, add them to the project, link cross-repository
+  dependencies and implementation PRs, and keep status accurate.
+- Track discovered V1.0 gaps and deferred work in issues rather than only chat
+  or TODOs. Do not attempt to enumerate the entire release backlog up front or
+  assume all repository work belongs to V1.0.
+- If project access is unavailable, report it; do not claim backlog review or
+  project updates succeeded. Never include secrets or private user data in
+  issues.
+
 ## Repository Boundaries
 
 This is a stack repository with three Git submodules, not a single pnpm
