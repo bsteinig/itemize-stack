@@ -41,6 +41,20 @@ uses a throwaway PostgreSQL container and exercises both transports. Photo
 extraction uses a mocked provider, and media is stored in memory; no real
 inventory, uploads, or provider credentials are used.
 
+## Quick Create
+
+Members and admins can use **Add Category** on Categories or **Add Location**
+on Locations, including when the list is empty or filtered to no matches.
+Each button opens the existing Quick Create menu directly at the name field.
+Enter a name and choose **Create** to open the new entity's detail page;
+new categories also prompt for property suggestions.
+
+The command menu remains available through the sidebar **Create** button and
+Cmd/Ctrl+K. **Cancel** in the name step returns to entity selection; Escape
+closes the menu. Reopening starts with a fresh name. While creation is in
+progress, further submissions and dismissal are blocked. If creation fails,
+the menu reports the error and keeps the name available for retry.
+
 ## Bulk add inventory
 
 Adding an item to the bulk-add draft resets the item form, including its required
