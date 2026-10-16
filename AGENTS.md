@@ -93,7 +93,7 @@ Commands below run from the stack root:
 | Integration tests | `pnpm --dir itemize-graphql test:integration` | Use a focused Vitest path |
 
 - Start validation with the smallest relevant check, for example
-  `pnpm --dir itemize-graphql exec vitest run tests/unit/search.test.ts`.
+  `pnpm --dir itemize-graphql exec vitest run tests/unit/repo/graph.test.ts`.
   Use `pnpm --dir itemize-web exec vitest run <test-path>` for frontend tests.
 - Reuse nearby tests and fixtures. Backend database helpers live in
   [tests/helpers/database.ts](itemize-graphql/tests/helpers/database.ts);
@@ -107,6 +107,39 @@ Commands below run from the stack root:
 - Run formatters on changed files, not entire packages as incidental cleanup.
 - Report what changed, checks actually run, and any blockers or remaining gaps.
   Do not claim success for unavailable or skipped checks.
+
+### Writing Tests
+
+Tests are a maintenance cost. Add one only when it guards behavior that could
+realistically regress and that no existing test already covers.
+
+- Test our behavior, not dependencies: no tests of Zod, Drizzle, DataLoader,
+  Sharp, Better Auth, TanStack Query, Radix focus handling, or React rendering.
+  Do not test constants, catalogs, exports, or a static map re-listed entry by
+  entry.
+- Prioritize workspace isolation and authorization, data integrity
+  (transactions, idempotency, soft delete, history), PostgreSQL-specific SQL,
+  and user data-loss paths. Extend the shared case matrices in
+  [tests/helpers/](itemize-graphql/tests/helpers/) instead of hand-rolling
+  per-entity copies.
+- Cover a behavior at one level. Before adding a test, search the unit,
+  integration, and `postgres/` suites for an existing one; extend it rather
+  than duplicating it.
+- Use `it.each` for variations of one rule. Do not enumerate null, empty,
+  whitespace, or size permutations unless the code branches on them.
+- A test must be able to fail. Use `await expect(promise).rejects` or
+  `expect(() => fn()).toThrow()`, never `try { ...; expect.fail() } catch`.
+  Assert the observable outcome (persisted rows, returned values, rendered
+  text) rather than restating mock calls, and break the assertion once to
+  confirm it fails.
+- Avoid brittle detail: exact error strings from libraries, prompt wording,
+  exact ranking order, Tailwind class names, DOM structure, or deep `toEqual`
+  on large objects when only a few fields matter.
+- In component tests, query by role, label, and text. Mock the network or data
+  hooks, not child components whose behavior has its own tests. Reuse the
+  shared Vitest setup ([src/test/setup.ts](itemize-web/src/test/setup.ts)) and
+  helpers in [src/test/render.tsx](itemize-web/src/test/render.tsx) instead of
+  per-file polyfills and `QueryClient` wrappers.
 
 ### Local Quality Gates
 
