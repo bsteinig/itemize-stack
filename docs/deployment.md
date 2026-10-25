@@ -85,6 +85,11 @@ Variables read from `.env`:
 | `DATABASE_URL` | Built from the PostgreSQL variables | Optional full connection string |
 | `BETTER_AUTH_SECRET` | Insecure placeholder | Authentication secret; minimum 32 characters |
 | `BETTER_AUTH_URL` | `https://itemize.oceanus.sh` | Public application origin |
+| `AUTH_EMAIL_PASSWORD_ENABLED` | Empty (disabled in production) | Set `true` to allow email/password sign-in and sign-up |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | Empty | Google sign-in; set both or neither |
+| `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET` | Empty | GitHub sign-in; set both or neither |
+| `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID`, `AUTH_OIDC_CLIENT_SECRET` | Empty | Generic OpenID Connect sign-in; set all three or none |
+| `AUTH_OIDC_DISPLAY_NAME` | `Single Sign-On` | Button label for the OpenID Connect provider |
 | `ENABLE_GRAPHIQL` | `false` | Enables `/graphiql` |
 | `IMAGE_INGESTION_ENABLED` | `false` | Explicit image-ingestion enablement flag |
 | `GOOGLE_API_KEY` | Empty | Google API credential required for active ingestion |
@@ -96,6 +101,38 @@ Variables read from `.env`:
 
 Changing `POSTGRES_PASSWORD` in `.env` does not rotate the password in an
 existing PostgreSQL volume. Rotate it in PostgreSQL as a separate operation.
+
+### Sign-in methods
+
+Itemize does not send email, so production installations sign users in through
+an identity provider by default. Configure at least one provider below, or set
+`AUTH_EMAIL_PASSWORD_ENABLED=true`. The app refuses to start in production when
+no sign-in method is enabled, and rejects a provider whose credentials are only
+partly set. Password reset is not available; users who sign in with a password
+cannot recover a forgotten one.
+
+Register each provider with its callback URL under `BETTER_AUTH_URL`:
+
+| Provider | Where to create credentials | Callback URL |
+| --- | --- | --- |
+| Google | Google Cloud Console, **APIs & Services > Credentials**, OAuth client ID of type **Web application** | `<BETTER_AUTH_URL>/api/auth/callback/google` |
+| GitHub | GitHub **Settings > Developer settings > OAuth Apps** (a GitHub App needs read-only **Email addresses** permission) | `<BETTER_AUTH_URL>/api/auth/callback/github` |
+| OpenID Connect | Your identity provider (for example Pocket ID, Authentik, Keycloak, or Authelia), as a confidential client with the `openid profile email` scopes | `<BETTER_AUTH_URL>/api/auth/callback/oidc` |
+
+`AUTH_OIDC_ISSUER` is the issuer URL; Itemize reads
+`<issuer>/.well-known/openid-configuration` and refuses to use the provider if
+discovery does not publish the keys needed to verify ID tokens. Treat client
+secrets like `BETTER_AUTH_SECRET`: keep them only in the protected `.env` or
+secret store, never in source control, frontend configuration, or logs.
+
+Users who sign in with a provider must have an email address. A provider
+sign-in joins an existing Itemize account with the same email only when both
+the provider and the existing account have verified that email; otherwise it is
+refused rather than merged. Accounts created with a password are never verified,
+so their users connect a provider while signed in, under **Sign-in methods**;
+the provider's verified email must match their Itemize email. Display names are
+copied from the provider on first sign-in (falling back to the part of the email
+before `@`) and are not overwritten on later sign-ins.
 
 ### Return reminders and Web Push
 
@@ -432,6 +469,23 @@ tag or immutable digest instead of tracking `latest`.
 
 Repeat the new-installation functional checks before ending maintenance, and
 retain the backup until the deployment and recovery path are confirmed.
+
+### Moving existing users to identity-provider sign-in
+
+Releases with identity-provider sign-in disable email/password sign-in in
+production unless `AUTH_EMAIL_PASSWORD_ENABLED=true`. An existing installation
+with neither a provider nor that setting fails to start after updating. To move
+existing password users without locking anyone out:
+
+1. Before updating, set `AUTH_EMAIL_PASSWORD_ENABLED=true` and configure the
+   provider(s).
+2. After updating, each existing user signs in with their password and connects
+   a provider under **Sign-in methods**. The provider account must report a
+   verified email that matches their Itemize email. Signing in with a provider
+   before connecting it is refused for an existing email rather than linked,
+   because Itemize never verified the emails of password accounts.
+3. Once every user who needs access has connected a provider, remove
+   `AUTH_EMAIL_PASSWORD_ENABLED` (or set it to `false`) and restart the app.
 
 ## Backups and restore
 
