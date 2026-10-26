@@ -15,7 +15,9 @@ sessions and cookie CSRF protections are unchanged.
 - `POST /api/auth/sign-up/email` (`name`, `email`, `password`) and
   `POST /api/auth/sign-in/email` (`email`, `password`) return the signed token in
   the `set-auth-token` response header. Use that header, not the unsigned `token`
-  in the JSON body: unsigned bearer tokens are rejected.
+  in the JSON body: unsigned bearer tokens are rejected. Depending on the host's
+  sign-up policy, account creation can be refused with HTTP 403 and code
+  `signup_disabled` ([docs/deployment.md](deployment.md#who-can-create-an-account)).
 - Native clients store the token in the Keychain, scoped to the server origin,
   and send `Authorization: Bearer <token>` on auth, GraphQL, image, photo upload,
   workspace transfer, reminder, and push requests. Send no cookies and do not

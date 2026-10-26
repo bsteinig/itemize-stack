@@ -90,6 +90,8 @@ Variables read from `.env`:
 | `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET` | Empty | GitHub sign-in; set both or neither |
 | `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID`, `AUTH_OIDC_CLIENT_SECRET` | Empty | Generic OpenID Connect sign-in; set all three or none |
 | `AUTH_OIDC_DISPLAY_NAME` | `Single Sign-On` | Button label for the OpenID Connect provider |
+| `AUTH_SIGNUP_POLICY` | Empty (`allowlist` in production) | Who may create an account: `open`, `allowlist`, or `closed` |
+| `AUTH_SIGNUP_ALLOWED_EMAILS` | Empty | Comma-separated emails invited under the `allowlist` policy |
 | `ENABLE_GRAPHIQL` | `false` | Enables `/graphiql` |
 | `IMAGE_INGESTION_ENABLED` | `false` | Explicit image-ingestion enablement flag |
 | `GOOGLE_API_KEY` | Empty | Google API credential required for active ingestion |
@@ -133,6 +135,35 @@ so their users connect a provider while signed in, under **Sign-in methods**;
 the provider's verified email must match their Itemize email. Display names are
 copied from the provider on first sign-in (falling back to the part of the email
 before `@`) and are not overwritten on later sign-ins.
+
+### Who can create an account
+
+`AUTH_SIGNUP_POLICY` controls new accounts; it never affects existing accounts,
+which keep signing in normally.
+
+| Policy | New accounts |
+| --- | --- |
+| `allowlist` (production default) | Only emails listed in `AUTH_SIGNUP_ALLOWED_EMAILS`, and only through an identity provider that reports the email as verified. Email/password sign-up is always refused, because Itemize cannot verify those emails. |
+| `open` (default outside production) | Anyone who can reach the server, through any enabled sign-in method. |
+| `closed` | None. |
+
+With the default, a new production installation accepts no sign-ups until you
+list at least one email. To invite someone, add their email to
+`AUTH_SIGNUP_ALLOWED_EMAILS` (comma-separated, case-insensitive) and restart
+the app container:
+
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --no-deps itemize-stack
+```
+
+Removing an email only prevents an account from being created; it does not
+disable or delete an account that already exists. Invalid entries stop the app
+from starting. Rejected sign-ups get the same `signup_disabled` response
+whether the email was not listed or the provider did not verify it, so the
+response does not reveal who is invited. The allowlist is not shown to clients.
+
+To add someone to a workspace, they first create their own account; a workspace
+admin then adds them as a member.
 
 ### Return reminders and Web Push
 
@@ -486,6 +517,13 @@ existing password users without locking anyone out:
    because Itemize never verified the emails of password accounts.
 3. Once every user who needs access has connected a provider, remove
    `AUTH_EMAIL_PASSWORD_ENABLED` (or set it to `false`) and restart the app.
+
+The same releases also default `AUTH_SIGNUP_POLICY` to `allowlist` in
+production, so an installation that previously allowed open sign-up stops
+creating accounts for unlisted emails after updating. Existing accounts are
+unaffected. Set `AUTH_SIGNUP_POLICY=open` to keep the previous behavior, or list
+invited emails in `AUTH_SIGNUP_ALLOWED_EMAILS`; see
+[Who can create an account](#who-can-create-an-account).
 
 ## Backups and restore
 
