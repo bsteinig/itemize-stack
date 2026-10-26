@@ -96,6 +96,7 @@ Variables read from `.env`:
 | `IMAGE_INGESTION_ENABLED` | `false` | Explicit image-ingestion enablement flag |
 | `GOOGLE_API_KEY` | Empty | Google API credential required for active ingestion |
 | `GOOGLE_AI_MODEL` | `gemini-3.5-flash-lite` | Low-cost extraction model; optionally set `gemini-3.8-flash` after quality evaluation |
+| `AI_MONTHLY_OPERATION_LIMIT` | `100` | Per-user monthly AI operation cap in UTC (`0` = unlimited) |
 | `RETURN_REMINDERS_ENABLED` | `false` | Enables durable return reminders and the polling worker |
 | `WEB_PUSH_PUBLIC_KEY` | Empty | Public P-256 VAPID key, shared with browsers for opt-in enrollment |
 | `WEB_PUSH_PRIVATE_KEY` | Empty | Secret matching VAPID key; keep only in server configuration |
@@ -263,6 +264,27 @@ fields. A `401` response means the request did not carry the signed-in session.
 
 "Check with photo" (comparing a location or container with one photo) uses the
 same ingestion configuration and capability check; it needs no other setting.
+
+### Per-user AI operation quotas
+
+`AI_MONTHLY_OPERATION_LIMIT` caps each user's completed AI operations per
+calendar month in UTC (resets at `00:00:00Z` on the 1st of each month). The
+default is `100`; set `0` for unlimited usage.
+
+- Each completed photo ingestion (`photo_ingest`), item regeneration
+  (`proposal_regenerate`), or category property suggestion
+  (`property_suggestions`) counts as `1` operation for the acting user,
+  regardless of workspace.
+- Failed or errored model calls do not consume an operation.
+- When a user reaches their monthly allowance, further AI operations return
+  `AI_QUOTA_EXCEEDED` (HTTP `429` on `/api/ingest`, or a GraphQL error with
+  `extensions.code = "AI_QUOTA_EXCEEDED"`).
+- To override the limit for a specific user without changing the host default,
+  set `users.ai_monthly_operation_limit` in PostgreSQL (`NULL` uses
+  `AI_MONTHLY_OPERATION_LIMIT`, `0` is unlimited for that user, and a positive
+  integer sets a custom monthly cap).
+- Signed-in users can inspect their monthly usage, remaining allowance, reset
+  date, and per-feature breakdown on `/billing` (`myAiUsage`).
 
 ### Public origin and scan labels
 
