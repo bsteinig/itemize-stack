@@ -20,17 +20,17 @@ This document defines the name, values, voice, logo, and native-platform mapping
 The implemented web client is the reference (`itemize-web/index.html`,
 `itemize-web/src/styles.css`).
 
-- **UI and copy (web):** DM Sans (400–700) is the only typeface; hierarchy
-  comes from size and weight. The type scale is in
+- **UI and copy (web):** Golos Text (400–700) is the only typeface;
+  hierarchy comes from size and weight. The type scale is in
   [`itemize-web/DESIGN.md`](../../itemize-web/DESIGN.md#typography).
-- **Monospace:** the platform monospace stack, for scan codes, metadata keys,
-  JSON, and other technical values.
+- **Monospace:** the platform monospace stack, reserved for scan codes, RFID
+  tags, and raw JSON.
 - **Native apps:** use the platform system font (SF Pro on Apple platforms) with
   Dynamic Type, and its monospaced variant where the web uses monospace. Do not
   bundle web fonts in native apps.
 
-Earlier drafts specified Space Grotesk, Geist Sans/Mono, and a Fraunces display
-face; none are used.
+Earlier drafts specified DM Sans, Space Grotesk, Geist Sans/Mono, and a Fraunces
+display face; none are used.
 
 ---
 
