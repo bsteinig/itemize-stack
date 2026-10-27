@@ -87,6 +87,34 @@ the user acknowledges the result. **Finish** clears the draft and returns to the
 dashboard. A fully successful save retains the usual success message and
 dashboard navigation.
 
+## Photo ingestion details
+
+Photo uploads accept workspace and capture-context fields before or after the
+image in the multipart request; the web client sends the context first.
+
+Accepting a photo proposal saves the item, category/location changes, image link,
+and property values in one transaction. **Accept All** saves the entire batch in
+one transaction. If a detail cannot be saved, acceptance fails and the proposal
+remains pending; the review shows the error and retains edits for correction.
+
+New categories created from a photo receive definitions for the reviewed details.
+Items using the same new category in that photo share those definitions.
+Existing categories are not silently expanded: details must match active
+properties (ignoring surrounding whitespace and case when the match is unique).
+Select labels resolve to category option values; multi-selects save as JSON
+arrays. During review, enter multi-select options separated by commas. Invalid
+types, missing properties, or unrecognized options must be corrected or cleared
+before accepting; the error names the item and detail, including in **Accept
+All**.
+
+These rules apply to newly created items, including guided photos and new items
+from photo checks. Matching an existing item during a photo check only updates
+its placement/verification, not its metadata.
+
+Previously accepted items are not automatically repaired. Original extracted
+details remain on proposal records, but older reviewer edits may not have been
+retained.
+
 ## Checkout and return reminders
 
 Items can be checked out from the phone inventory list, item details, or the
