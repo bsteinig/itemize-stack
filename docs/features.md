@@ -12,6 +12,12 @@ The web client uses Better Auth's HttpOnly session cookies. Native clients use
 signed bearer tokens against the same server-side sessions; existing browser
 sessions and cookie CSRF protections are unchanged.
 
+Google and GitHub sign-up import the provider's profile photo. The web client
+uses that photo for user avatars, falling back to initials when it is unavailable.
+The production image policy permits the providers' avatar hosts
+(`lh3.googleusercontent.com` and `avatars.githubusercontent.com`), not arbitrary
+external image hosts.
+
 - `POST /api/auth/sign-up/email` (`name`, `email`, `password`) and
   `POST /api/auth/sign-in/email` (`email`, `password`) return the signed token in
   the `set-auth-token` response header. Use that header, not the unsigned `token`
