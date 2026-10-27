@@ -19,7 +19,6 @@ User ──────────────▶│  /          → localhost:
   :9090             │  /graphql   → localhost:3000           │
                     │  /api/auth/ → localhost:3000           │
                     │  /health    → localhost:3000           │
-                    │  /metrics   → localhost:3000           │
                     └─────────────────────────────────────────┘
 ```
 
@@ -106,7 +105,6 @@ nginx -s reload -c $(pwd)/gateway/nginx.dev.conf -p $(pwd)
 | `/graphiql` | `localhost:3000` | GraphiQL UI |
 | `/api/auth/*` | `localhost:3000` | Better Auth endpoints |
 | `/health` | `localhost:3000` | Health check |
-| `/metrics` | `localhost:3000` | Prometheus metrics |
 
 ### Environment Configuration
 

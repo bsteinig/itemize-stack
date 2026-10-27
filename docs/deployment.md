@@ -12,7 +12,7 @@ Production uses one application image:
 ```text
 Internet -> Traefik (HTTPS) -> itemize-stack:4000 -> PostgreSQL
                                   |
-                                  +-> /graphql, /api/*, /health, /ready, /metrics
+                                  +-> /graphql, /api/*, /health, /ready
                                   +-> React SPA and client-side route fallback
 ```
 
@@ -625,8 +625,7 @@ docker compose -f docker-compose.prod.yml -f docker-compose.local.yml logs --tai
 
 `/health` only proves the process responds. The current `/ready` handler does not
 query the database, so verify a real inventory query and an upload before
-declaring a deployment healthy. `/metrics` exposes process, HTTP, and GraphQL
-Prometheus metrics on port `4000` to any network that can reach the app.
+declaring a deployment healthy.
 
 ## Source-of-truth files
 
