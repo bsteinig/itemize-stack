@@ -3,7 +3,7 @@
 ## Overview
 Itemize is a modern, personal inventory app that helps users track and organize their belongings. Inspired by tools like Notion, it connects digital structure with the physical world through scanning, metadata, and item relationships.
 
-This document defines the visual identity, tone, and values of the Itemize brand for use across all interfaces, content, and communications. It is intended to guide both human designers and AI coding agents.
+This document defines the name, values, voice, logo, and native-platform mapping of the Itemize brand. The web design system (tokens, type scale, components, rules) lives in [`itemize-web/DESIGN.md`](../../itemize-web/DESIGN.md); this guide does not repeat it.
 
 ---
 
@@ -20,16 +20,17 @@ This document defines the visual identity, tone, and values of the Itemize brand
 The implemented web client is the reference (`itemize-web/index.html`,
 `itemize-web/src/styles.css`).
 
-- **UI and copy (web):** DM Sans (400–700), falling back to the system UI font.
-- **Display (web):** Fraunces, used sparingly through the `font-display`
-  utility (for example, photo-review page titles).
+- **UI and copy (web):** DM Sans (400–700) is the only typeface; hierarchy
+  comes from size and weight. The type scale is in
+  [`itemize-web/DESIGN.md`](../../itemize-web/DESIGN.md#typography).
 - **Monospace:** the platform monospace stack, for scan codes, metadata keys,
   JSON, and other technical values.
 - **Native apps:** use the platform system font (SF Pro on Apple platforms) with
   Dynamic Type, and its monospaced variant where the web uses monospace. Do not
   bundle web fonts in native apps.
 
-Earlier drafts specified Space Grotesk and Geist Sans/Mono; they are not used.
+Earlier drafts specified Space Grotesk, Geist Sans/Mono, and a Fraunces display
+face; none are used.
 
 ---
 
@@ -113,7 +114,7 @@ secondary; they are not used.
 ---
 
 ## 8. Keeping This Guide Current
-The shipped web client is canonical for visual identity. When tokens,
-typography, or icons change in `itemize-web`, update this guide in the same
-change. Native clients map the same tokens (see the iOS parity spec's design
+The shipped web client is canonical for visual identity, documented in
+[`itemize-web/DESIGN.md`](../../itemize-web/DESIGN.md). When tokens change,
+update DESIGN.md and the hex reference above in the same change. Native clients map the same tokens (see the iOS parity spec's design
 system foundation, `itemize-iOS/docs/parity/foundations/F06-design-system.md`).

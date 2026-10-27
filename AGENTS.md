@@ -57,7 +57,9 @@ lockfiles.
 - Use [docs/context/itemize_product_vision.md](docs/context/itemize_product_vision.md),
   [docs/context/itemize_design_doc.md](docs/context/itemize_design_doc.md), and
   [docs/context/itemize_brand_identity.md](docs/context/itemize_brand_identity.md)
-  for product and design intent. Surface conflicts with the implementation rather
+  for product and brand intent. The web design system (tokens, type scale,
+  components, enforced rules) is [itemize-web/DESIGN.md](itemize-web/DESIGN.md);
+  read it before any UI change. Surface conflicts with the implementation rather
   than silently expanding scope to reconcile them.
 - Each topic has one owning document; the
   [documentation map](README.md#documentation-map) lists them. Update the owner
@@ -191,7 +193,10 @@ Quality checks are manual; there are no git hooks and no GitHub Actions checks
 
 - Follow the existing React, TanStack, Tailwind, and shadcn/Radix patterns. Use
   `@/` imports and shared primitives in [src/components/ui/](itemize-web/src/components/ui/).
-  Keep product copy calm, capable, and precise; preserve the existing visual language.
+  Keep product copy calm, capable, and precise. Follow
+  [itemize-web/DESIGN.md](itemize-web/DESIGN.md) for tokens, typography, and
+  component styling; add new tokens or recipes there and in `src/styles.css`
+  together.
 - Edit route files in [src/routes/](itemize-web/src/routes/), not the generated
   [src/routeTree.gen.ts](itemize-web/src/routeTree.gen.ts). Authenticated application
   routes live under `_app/`; public authentication routes live under `_auth/`.
