@@ -75,7 +75,8 @@ Each topic has one owner. Link to it instead of repeating it.
 | Production deployment, upgrades, rollback, troubleshooting | [docs/deployment.md](docs/deployment.md) |
 | Backups and restore | [docs/azure-backups.md](docs/azure-backups.md) |
 | User-visible feature behavior | [docs/features.md](docs/features.md) |
-| Product, design, and brand intent | [docs/context/](docs/context/) |
+| Product and brand intent | [docs/context/](docs/context/) |
+| Web design system: tokens, typography, components, UI rules | [itemize-web/DESIGN.md](itemize-web/DESIGN.md) |
 | Backend commands, environment, tests, migrations | [itemize-graphql/README.md](itemize-graphql/README.md) |
 | Backend data-access conventions | [itemize-graphql/src/repo/README.md](itemize-graphql/src/repo/README.md) |
 | Frontend commands and checks | [itemize-web/README.md](itemize-web/README.md) |
