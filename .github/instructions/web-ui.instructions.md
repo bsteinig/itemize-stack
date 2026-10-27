@@ -9,5 +9,5 @@ motion, and component rules; `itemize-web/src/styles.css` holds the token values
 - Use semantic color utilities, never raw Tailwind palette colors or hex.
 - Use the type roles: `headline`, `text-base font-semibold`, `CardTitle`,
   `text-sm`, `text-xs`, `eyebrow`, `font-mono text-xs`. Nothing below `text-xs`.
-- DM Sans is the only typeface. No arbitrary `text-[…]` sizes or `tracking-[…]`.
+- Golos Text is the only typeface. No arbitrary `text-[…]` sizes or `tracking-[…]`.
 - `pnpm --dir itemize-web lint` enforces these rules.
