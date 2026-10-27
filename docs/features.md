@@ -49,6 +49,44 @@ uses a throwaway PostgreSQL container and exercises both transports. Photo
 extraction uses a mocked provider, and media is stored in memory; no real
 inventory, uploads, or provider credentials are used.
 
+## Onboarding tour and demo workspace
+
+After an authenticated user has a workspace, their first Dashboard visit offers
+an optional six-step tour. It covers locations and categories, manual and photo
+item creation, nested containers, Needs attention tags, QR labels and checkout,
+and search and the command menu. The tour visits the relevant pages and
+highlights their real controls. Using a highlighted control pauses the tour
+while the user explores; **Continue tour** returns to that step. Missing items
+or unavailable creation controls receive explanations rather than fabricated
+examples. The tour supports keyboard navigation, Escape to skip, mobile layouts,
+both themes, and reduced motion.
+
+Finishing, skipping, or closing the welcome records a per-user
+`onboardingCompletedAt` preference on the server. It survives reloads, sign-ins,
+and workspace changes and is not visible to other users. Failed saves show a
+retry action. **Replay onboarding tour** in the account menu works at any time
+without clearing that preference. Rendering, route changes, interrupted requests,
+and component cleanup do not mark the tour complete.
+
+The welcome and empty Dashboard offer **Create Demo Workspace**. This creates
+or reopens one active, private demo per user, with that user as its initial admin.
+The sample inventory includes two locations, three categories, five items,
+toolbox containment, a category property, and attention/high-value tags.
+Creation is transactional; concurrent clicks and retries return the same demo.
+Reopening preserves edits instead of reseeding. It never writes to the original
+workspace, changes the saved default workspace, or completes the tour.
+Sample creation makes no AI calls and requires no provider credentials.
+
+Demo workspaces are marked with `isDemo` and remain ordinary editable workspaces.
+The demo Dashboard links to the normal workspace management page; removal uses
+the existing confirmed workspace deletion flow. After deletion, the user can
+create a fresh demo. Reopening does not restore revoked membership.
+
+The tour uses MIT-licensed Driver.js. It describes current behavior: container
+locations do not automatically propagate to contents, and text search covers
+names and descriptions, not condition/tag filters. Those filters remain on
+Items. Photo ingestion depends on the host's configuration and available usage.
+
 ## Quick Create
 
 Members and admins can use **Add Category** on Categories or **Add Location**
