@@ -22,7 +22,9 @@ Internet -> Traefik (HTTPS) -> itemize-stack:4000 -> PostgreSQL
 - Production does not use the nginx configuration under `gateway/`; that is
   only the local development proxy.
 - PostgreSQL and the app communicate over the private `itemize-network`.
-- Uploaded images persist in the Docker volume named `itemize-media`.
+- Historical uploaded images persist in the Docker volume named `itemize-media`.
+  New photo ingestion does not write originals, previews, or crops to that
+  volume; preserve it for existing inventory photos and matching backups.
 - The frontend is built without `VITE_API_URL`/`VITE_GRAPHQL_URL`, so it uses
   same-origin URLs. Vite's content-hashed assets are served with immutable
   one-year caching.
@@ -210,7 +212,7 @@ because they are added to `.env`:
 | `CORS_ORIGIN` | `https://itemize.oceanus.sh` | Override the app environment; keep it equal to the public origin |
 | App host and port | `0.0.0.0:4000` | Override the app environment and Traefik service port together |
 | `NODE_ENV`, `LOG_LEVEL` | `production`, `info` | Override the app environment |
-| `IMAGE_STORAGE_PATH` | `/app/data/images` | Keep aligned with the persistent mount and backup process |
+| `IMAGE_STORAGE_PATH` | `/app/data/images` | Legacy inventory-image storage; keep aligned with the persistent mount and backup process |
 | `STATIC_ROOT` | `/app/public` (set in the image) | Leave unchanged; it is where the image places the built SPA |
 | Traefik host | `itemize.oceanus.sh` | Override the router rule |
 | Traefik entrypoint | `https` | Override the router label |
@@ -264,6 +266,35 @@ fields. A `401` response means the request did not carry the signed-in session.
 
 "Check with photo" (comparing a location or container with one photo) uses the
 same ingestion configuration and capability check; it needs no other setting.
+
+### Photo processing and temporary review retention
+
+New photos are handled in application memory for ingestion and regeneration,
+then returned as a browser-held preview rather than written to image storage.
+Ingestion readiness no longer requires a writable media directory. Preserve the
+existing media mount: historical item photos remain supported and are not purged
+by this change.
+
+Non-image review records are temporary. Reviews require a creator-bound,
+tab-held capability, expire after 24 hours without authorized activity, and are
+deleted explicitly when finished or by background cleanup after expiry.
+Unloading a browser cannot guarantee immediate cleanup. Accepted inventory and
+AI usage accounting remain. See [feature behavior](features.md#photo-ingestion-details)
+for the complete user-visible lifecycle and client compatibility requirements.
+
+Do not log photo bodies, base64 previews, or `X-Itemize-Review-Key`. Keep
+request/response body capture disabled in reverse proxies, tracing, crash
+reporting, and monitoring. The checked-in nginx development proxy streams API
+request bodies without request buffering or response caching. Production uses
+Traefik, not this nginx configuration; the checked-in stack adds no body-buffering
+middleware. Audit any external CDN, proxy, tracing service, host swap/crash-dump
+policy, and the AI provider's retention settings separately. Application
+memory-only handling is not a guarantee about those systems or a legal exemption.
+
+Database backups can contain temporary proposal metadata until those backups
+expire under their own retention policy. Record cleanup does not erase existing
+backups. Historical media and its backups are also deliberately preserved.
+Do not advertise an unqualified "we store no images" policy for an upgraded host.
 
 ### Per-user AI operation quotas
 
@@ -443,7 +474,10 @@ for the build; its databases/containers are disposable and do not use live data.
 1. The public HTTPS URL loads and login works.
 2. An inventory query succeeds.
 3. A nested frontend URL works after a browser refresh.
-4. A new image uploads and can be loaded.
+4. A new photo can be processed and reviewed in its originating tab, including
+   local crops and regeneration. Accepted items have no new image attachment;
+   refreshing the review URL shows that review has ended. On an upgraded host,
+   verify that a historical inventory image still loads.
 5. If image ingestion is enabled, its authenticated capability response reports
    `enabled: true`, `ready: true`, and no reasons, and a representative ingestion
    completes through the public HTTPS route without a proxy timeout.
@@ -465,7 +499,7 @@ The production stack has two independent persistent data stores:
 | Data | Storage | Notes |
 | --- | --- | --- |
 | PostgreSQL | Compose-managed `postgres-data` volume | Its actual Docker name includes the Compose project unless explicitly overridden |
-| Uploaded images | Explicitly named `itemize-media` volume | Mounted at `/app/data`; images are under `/app/data/images` |
+| Historical uploaded images | Explicitly named `itemize-media` volume | Mounted at `/app/data`; images are under `/app/data/images` |
 
 The image creates `/app/data` for UID/GID `1001`. Docker initializes a new named
 volume with that ownership. Do not replace it with a bind mount unless the bind

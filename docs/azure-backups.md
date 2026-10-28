@@ -15,6 +15,14 @@ the two parts represent the same point in time. It is restarted before the
 archive uploads to Azure. On a typical deployment, user-visible downtime is
 limited to the local dump and archive duration.
 
+New ingestion photos and crop previews are no longer written to the media volume,
+but historical media is deliberately preserved. Continue backing up the complete
+database/media pair; do not remove the media volume or change restore mappings.
+Temporary non-image review records may be present in a database snapshot. Live
+review cleanup does not remove them from existing backups; their retention follows
+the archive policy below. The processing/retention boundary is documented in
+[deployment guidance](deployment.md#photo-processing-and-temporary-review-retention).
+
 ## Requirements
 
 - Linux host running the production Compose stack from

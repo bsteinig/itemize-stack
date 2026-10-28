@@ -130,7 +130,38 @@ dashboard navigation.
 Photo uploads accept workspace and capture-context fields before or after the
 image in the multipart request; the web client sends the context first.
 
-Accepting a photo proposal saves the item, category/location changes, image link,
+New ingestion photos are processed, not retained in Itemize's persistent
+application storage. Originals, full-photo previews, and item crops are not
+written to the media volume, and accepting an item does not attach a new image.
+Existing inventory photos remain available; this change does not delete old media.
+The photo is still sent to the configured AI provider for analysis. Its retention
+and processing terms are separate from Itemize's application-storage behavior.
+
+**Transient review.** Each browser tab can hold one active review, including its
+original photo, preview, local crops, and edits, in memory only. Normal in-app
+navigation preserves it; **Return to photo review** reopens it in that same tab
+and workspace. Refreshing, closing the tab, or signing out ends access. Old links
+and links opened in another tab or device cannot restore review, including runs
+created before this change. There is no reselect-photo recovery: start a new
+ingestion instead.
+
+**Done**, **Add another photo**, and confirming replacement by a new ingestion
+end the review. Waiting decisions are saved before explicit termination; a save
+failure keeps review open for correction. Unfinished proposals are discarded,
+but accepted inventory and AI usage accounting remain. The browser warns about
+refresh/closure while review is unfinished, subject to browser restrictions.
+
+The API temporarily retains non-image proposal data to support transactional
+acceptance. Every review read and mutation requires the authenticated creator,
+workspace authorization, and a review key held only in the originating tab's
+memory. A URL or workspace membership alone does not grant access. Explicit
+termination removes the temporary records. Abandoned reviews expire after 24
+hours without authorized review activity and are removed by background cleanup;
+access fails at expiry even before cleanup runs. Browser-exit cleanup is best
+effort, not a guarantee of immediate server-row deletion. Database backups may
+retain proposal metadata under the host's backup retention policy.
+
+Accepting a photo proposal saves the item, category/location changes,
 and property values in one transaction. **Accept All** saves the entire batch in
 one transaction. If a detail cannot be saved, acceptance fails and the proposal
 remains pending; the review shows the error and retains edits for correction.
@@ -253,7 +284,7 @@ whitespace). Existing workspace categories and locations are used only when
 selected explicitly. This does not merge duplicates created by earlier reviews.
 The **New in this photo** panel lists suggested new categories and locations
 still used by pending items; renaming one, or choosing an existing one instead,
-applies to every pending item using it and is saved with the photo. An item's
+applies to every pending item using it and is saved for the active review. An item's
 own new-name choice still overrides it.
 
 **Guided review** (**Use existing context**). The client sends `mode=guided` plus
@@ -285,7 +316,7 @@ separately. Accepting creates one item with the reviewed quantity. During review
 **Merge with…** folds other pending items into one (they become its units and
 use its name and details), and **Split** separates units again: merged items
 return as they were, and units the AI grouped become new proposals with their
-own crops.
+own locally rendered crop previews. Splitting does not require a stored photo.
 
 **Regenerate.** **Regenerate…** on a pending item asks the model to look at that
 item again within its existing box, optionally with a short reviewer note (up to
@@ -295,11 +326,21 @@ quantity stay, and the item's unsaved edits are replaced. Notes are stripped of
 hidden characters and markup and sent as information about the item, not as
 instructions. Each item can be regenerated five times; photo checks can't be
 regenerated. Token usage is added to the photo's totals.
+The client resubmits the browser-held original photo for regeneration; the API
+checks its fingerprint and processes it without reading or writing saved media.
 
-**Consistency.** The saved run context governs review even after a page reload.
+**Consistency.** The temporary run context governs the active review. Reloading
+ends access rather than restoring a saved review.
 Review edits are included in Accept All. Acceptance and rejection lock the
 photo's pipeline run in PostgreSQL, so even across API replicas an entire Accept
-All batch commits or rolls back together.
+All batch commits or rolls back together. Termination and expiry cleanup
+coordinate with these locks and do not remove accepted inventory.
+
+**Client compatibility.** The web client uses the tab-bound review contract.
+Native clients must retain the returned review key and preview in memory, supply
+the key on review requests, and resubmit the original for regeneration. Existing
+clients cannot recover a review from its ID alone. Native UI parity is outside
+V1.0; do not assume an older native build supports this contract.
 
 "Check with photo" compares a location or container with one photo and uses the
 same ingestion configuration.
@@ -327,6 +368,7 @@ context. On smaller screens the thumbnail opens the same zoomable view.
 Items move from **To review** to **Added to inventory** (showing the saved name,
 category, and location, with a link to the item) or the collapsed **Dismissed**
 list. Accepting or dismissing waits five seconds so it can be undone from the
-row or toast; leaving the review, including **Add another photo** and **Done**,
-saves those waiting decisions immediately, and the browser warns before closing
-or reloading the tab while any are unsaved.
+row or toast. Ordinary in-app navigation keeps review and its waiting decisions
+alive; **Add another photo** and **Done** save waiting decisions before ending
+review. Refreshing or closing the tab loses unfinished review even when no
+decision is inside its undo window.
