@@ -73,6 +73,7 @@ Each topic has one owner. Link to it instead of repeating it.
 | V1.0 scope and cross-repository issue tracking | [V1.0 scope and backlog](#v10-scope-and-backlog) |
 | Agent working rules and quality-check commands | [AGENTS.md](AGENTS.md) |
 | Production deployment, upgrades, rollback, troubleshooting | [docs/deployment.md](docs/deployment.md) |
+| Versions, image tags, release notes, and cutting a release | [docs/releasing.md](docs/releasing.md) |
 | Backups and restore | [docs/azure-backups.md](docs/azure-backups.md) |
 | User-visible feature behavior | [docs/features.md](docs/features.md) |
 | Product and brand intent | [docs/context/](docs/context/) |
@@ -170,5 +171,6 @@ drift check). The full command list is in
 
 Production runs one container that serves the API and the built SPA behind
 Traefik, plus PostgreSQL. Follow [docs/deployment.md](docs/deployment.md) for
-installation, updates, image tags, and rollback. Uploaded media and the
+installation, updates, and rollback, and [docs/releasing.md](docs/releasing.md)
+for versions and releases. Uploaded media and the
 database must always be backed up and restored together.

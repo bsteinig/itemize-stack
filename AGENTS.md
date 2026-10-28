@@ -227,6 +227,10 @@ Quality checks are manual; there are no git hooks and no GitHub Actions checks
   the API and built SPA behind Traefik, alongside PostgreSQL. nginx is for local
   development, not the root production stack. Check the root
   [CI workflow](.github/workflows/ci-cd.yml) when changing image builds.
+- The product version comes from `vX.Y.Z` tags on this repository, not from
+  submodule `package.json` files. Release notes are written at release time in
+  `itemize-web/src/content/release-notes.json`. Do not push release tags or
+  move `latest` unless the user asks; follow [docs/releasing.md](docs/releasing.md).
 - Preserve same-origin API/auth behavior. Do not bake a development API URL into
   the production frontend or introduce a separate frontend deployment implicitly.
 - Do not run `./dev.sh --reset-db`, `db:clean`, volume deletion, or destructive

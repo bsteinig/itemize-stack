@@ -27,16 +27,19 @@ Internet -> Traefik (HTTPS) -> itemize-stack:4000 -> PostgreSQL
   same-origin URLs. Vite's content-hashed assets are served with immutable
   one-year caching.
 
-The GitHub Actions workflow in `.github/workflows/ci-cd.yml` only builds images;
-quality checks run locally (see the root `README.md`). Pull requests build Linux
-AMD64 without publishing. Pushes to `main` publish `latest` and `main`, tags matching
-`v*.*.*` publish semantic-version tags, and every published build also receives
-a commit SHA tag.
+The GitHub Actions workflow in `.github/workflows/ci-cd.yml` only builds images
+and creates GitHub Releases; quality checks run locally (see the root
+`README.md`). Pull requests build Linux AMD64 without publishing. Release tags
+(`v1.0.0-beta.1`) publish the version tag and move `latest`. Pushes to `main`
+publish `edge` and `main`, so `latest` never contains unreleased code. Every
+published build also receives a commit SHA tag. Versions, tags, and the release
+process are defined in [releasing.md](releasing.md).
 
 ARM64 images are built only by manually running
 `.github/workflows/build-arm64.yml` (for example
-`gh workflow run build-arm64.yml --ref main`). Its tags have an `-arm64` suffix,
-including `latest-arm64` when run on `main`, and never replace the AMD64 tags.
+`gh workflow run build-arm64.yml --ref v1.0.0-beta.1`). Its tags have an `-arm64`
+suffix: running it on a release tag publishes `<version>-arm64` and `latest-arm64`,
+and running it on `main` publishes `edge-arm64`. They never replace the AMD64 tags.
 Each architecture has its own layer cache. On an ARM64 host, override the
 `itemize-stack` service's image in a Compose override file to
 `ghcr.io/bsteinig/itemize-stack:latest-arm64` (or another ARM64 tag); the default
@@ -516,9 +519,19 @@ docker compose -f docker-compose.prod.yml -f docker-compose.local.yml logs --tai
 ```
 
 The explicit pull is required because `up -d` can reuse a cached `latest`
-image. `--no-deps` leaves the healthy PostgreSQL container untouched. For
-controlled releases, override the app image with a published semantic-version
-tag or immutable digest instead of tracking `latest`.
+image. `--no-deps` leaves the healthy PostgreSQL container untouched. `latest`
+is the newest release, including beta prereleases. To choose when to upgrade,
+pin the app image to a release version in your Compose override instead
+(`image: ghcr.io/bsteinig/itemize-stack:1.0.0-beta.1`, or an immutable digest).
+Read the release's upgrade notes on its GitHub Release before updating.
+
+Confirm the running release after the update:
+
+```bash
+docker exec itemize-stack wget -qO- http://127.0.0.1:4000/health
+```
+
+The response's `version` must match the release you deployed.
 
 Repeat the new-installation functional checks before ending maintenance, and
 retain the backup until the deployment and recovery path are confirmed.
@@ -623,7 +636,8 @@ docker compose -f docker-compose.prod.yml -f docker-compose.local.yml logs --tai
   writable by that user. Preserve existing files before changing ownership or
   mounts.
 
-`/health` only proves the process responds. The current `/ready` handler does not
+`/health` only proves the process responds and reports its `version` and
+`commit`. The current `/ready` handler does not
 query the database, so verify a real inventory query and an upload before
 declaring a deployment healthy.
 
@@ -634,7 +648,8 @@ When this guide and implementation disagree, verify and update both:
 | File | Responsibility |
 | --- | --- |
 | `Dockerfile` | Unified frontend/API image, runtime user, static root, and entrypoint |
-| `.github/workflows/ci-cd.yml` | Multi-architecture image publication and tags |
+| `.github/workflows/ci-cd.yml` | Image publication, tags, and GitHub Releases |
+| `docs/releasing.md` | Versions, image tag meanings, release notes, and release checklist |
 | `docker-compose.prod.yml` | Services, environment, volumes, private network, and Traefik labels |
 | `.env.example` | Operator-supplied production variables |
 | `docker/entrypoint.sh` | Automatic production migration behavior |
