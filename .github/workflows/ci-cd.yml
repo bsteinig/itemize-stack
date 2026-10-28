@@ -26,10 +26,12 @@ jobs:
       packages: write
 
     steps:
+      # Full history and tags let image-version.sh describe unreleased builds.
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       # The image needs only the backend and web submodules; itemize-iOS is not
       # part of the build context (see .dockerignore), so CI never needs access to it.
@@ -39,6 +41,15 @@ jobs:
         run: >-
           git -c "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf=https://github.com/"
           submodule update --init --depth 1 itemize-graphql itemize-web
+
+      # A release tag must have a release-notes entry; fail before building.
+      - name: Check release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/release-notes.mjs check "${GITHUB_REF_NAME#v}"
+
+      - name: Determine image version
+        id: version
+        run: scripts/ci/image-version.sh >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -56,13 +67,19 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # latest follows release tags only (prereleases included during the
+          # beta); main publishes edge. Prereleases get only the {{version}} tag.
+          # See docs/releasing.md.
+          flavor: |
+            latest=false
           tags: |
             type=ref,event=branch
             type=ref,event=pr
+            type=raw,value=edge,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
@@ -73,6 +90,47 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ITEMIZE_VERSION=${{ steps.version.outputs.version }}
+            ITEMIZE_COMMIT=${{ steps.version.outputs.commit }}
           target: runner
           cache-from: type=gha,scope=itemize-amd64
           cache-to: type=gha,mode=max,scope=itemize-amd64
+
+  # Publishes the GitHub Release for a version tag after its image is pushed.
+  release:
+    name: Create GitHub Release
+    needs: build-and-push
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout itemize-web for release notes
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: >-
+          git -c "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf=https://github.com/"
+          submodule update --init --depth 1 itemize-web
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          title="$(node scripts/release-notes.mjs title "$version")"
+          node scripts/release-notes.mjs render "$version" > "$RUNNER_TEMP/notes.md"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            if [[ "$version" == *-* ]]; then kind=--prerelease; else kind=--latest; fi
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$title" --notes-file "$RUNNER_TEMP/notes.md" "$kind"
+          fi

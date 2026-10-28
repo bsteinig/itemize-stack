@@ -6,6 +6,9 @@
 #
 # Build from the repo root (submodules must be checked out):
 #   docker build -t ghcr.io/bsteinig/itemize-stack:latest .
+#
+# CI passes ITEMIZE_VERSION and ITEMIZE_COMMIT (scripts/ci/image-version.sh);
+# local builds report "development". See docs/releasing.md.
 
 # ---- Frontend build ----
 # Keep the build and runtime on the same Node LTS and pinned package manager.
@@ -15,7 +18,8 @@ WORKDIR /web
 COPY itemize-web/package.json itemize-web/pnpm-lock.yaml itemize-web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY itemize-web/ .
-RUN pnpm build
+ARG ITEMIZE_VERSION=development
+RUN VITE_ITEMIZE_VERSION="$ITEMIZE_VERSION" pnpm build
 
 # ---- Backend build ----
 FROM node:24.21.0-alpine AS api-builder
@@ -52,6 +56,12 @@ COPY docker/entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 RUN mkdir -p /app/data && chown nodejs:nodejs /app /app/data
+
+# Declared last so a new version doesn't invalidate earlier runtime layers.
+ARG ITEMIZE_VERSION=development
+ARG ITEMIZE_COMMIT=
+ENV ITEMIZE_VERSION=$ITEMIZE_VERSION \
+    ITEMIZE_COMMIT=$ITEMIZE_COMMIT
 
 USER nodejs
 

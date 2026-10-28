@@ -47,6 +47,38 @@ temporary directory, and fails if the committed `itemize-web/schema.graphql` or
 command ordering, incompatible flags, and failure propagation with mocked Docker
 and pnpm commands. It never resets or connects to a database or starts app services.
 
+## Releases
+
+See [Releasing Itemize](../docs/releasing.md) for the version scheme and the
+full checklist.
+
+### release.sh
+
+`scripts/release.sh <version> [--dry-run]` runs release preflight checks: clean
+`main` that matches `origin/main`, a new tag newer than the last release, a
+release-notes entry for the version, and pinned submodule commits that are on
+their `main`. Without `--dry-run`, it asks for confirmation, then creates and
+pushes the annotated `v<version>` tag. Pushing the tag publishes the image as
+`latest` and creates the GitHub Release.
+
+### release-notes.mjs
+
+`node scripts/release-notes.mjs <check|title|render> <version>` reads
+`itemize-web/src/content/release-notes.json`. `check` validates the newest entry
+(and, with `--after <previous>`, the version ordering); `render` prints the
+Markdown GitHub Release body. It is dependency-free so CI can run it directly.
+
+### changes-since-release.sh
+
+`scripts/changes-since-release.sh [from] [to]` lists stack and image-submodule
+commits since the latest release tag (or between two refs), for drafting notes.
+
+### ci/image-version.sh
+
+Prints the `version` and `commit` that CI bakes into the image, as GitHub
+Actions outputs: the tag version on release tags, otherwise
+`<last-release>+<commits>.g<sha>`.
+
 ## Production Deployment
 
 There is no `deploy-local.sh` helper. Deploy the unified app image and PostgreSQL
