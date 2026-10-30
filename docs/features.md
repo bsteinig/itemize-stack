@@ -82,10 +82,33 @@ The demo Dashboard links to the normal workspace management page; removal uses
 the existing confirmed workspace deletion flow. After deletion, the user can
 create a fresh demo. Reopening does not restore revoked membership.
 
-The tour uses MIT-licensed Driver.js. It describes current behavior: container
-locations do not automatically propagate to contents, and text search covers
-names and descriptions, not condition/tag filters. Those filters remain on
-Items. Photo ingestion depends on the host's configuration and available usage.
+The tour uses MIT-licensed Driver.js. Text search covers names and descriptions,
+not condition/tag filters. Those filters remain on Items. Photo ingestion
+depends on the host's configuration and available usage.
+
+## Container locations
+
+Assigning a parent item inherits that parent's location, including **No location**
+or a location in the trash. Contained items cannot override their location: remove
+or change the parent first. Removing a parent retains the item's current location
+unless a new location is provided in the same move.
+
+Moving a container updates the recorded location of all its live contents,
+including nested containers. Item edits, bulk writes, scan moves, restores, and
+photo-review moves follow the same rule. Each moved item's history shows a
+**Moved** entry by the person who moved the container; it is not merged into that
+person's ongoing edit of the item. These moves do not confirm that contents were
+seen or clear missing reports. Items in the trash are not moved, and neither are
+their contents; restoring an item rejoins its container's location and brings its
+own contents along.
+
+Upgrading applies migration `0019_contained_item_locations`, which aligns existing
+contents with their outermost container without adding history or changing edit
+timestamps. Workspace imports apply the same alignment.
+
+Quick Create offers an optional parent picker and previews its inherited location.
+Item details and Quick Edit display the inherited location as read-only while a
+parent is assigned.
 
 ## Quick Create
 
