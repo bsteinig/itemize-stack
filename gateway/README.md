@@ -68,6 +68,13 @@ pnpm dev
 
 4. Access the app at: **http://localhost:9090**
 
+The proxy binds to `127.0.0.1` by default. For device testing, prefer
+[`./dev.sh --lan [IPv4]`](../README.md#testing-on-phones-and-other-devices),
+which also configures auth and frontend URLs. `./scripts/dev-proxy.sh start --lan`
+only exposes the proxy on all IPv4 interfaces; it does not configure those
+application settings. Stop an existing proxy before changing network mode.
+LAN startup renders `logs/nginx-dev.conf`, leaving the checked-in config unchanged.
+
 ### Proxy Script Usage
 
 ```bash
@@ -141,7 +148,7 @@ Logs are written to the `logs/` directory:
 
 **Port 9090 already in use:**
 - Stop any other services using port 9090
-- Or modify the `listen 9090;` line in `nginx.dev.conf` to use a different port
+- Or modify the `listen 127.0.0.1:9090;` line in `nginx.dev.conf` to use a different port
 
 **nginx command not found:**
 - Install nginx using your package manager (see Prerequisites)

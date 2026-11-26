@@ -107,6 +107,7 @@ pnpm --dir itemize-web install
 
 ./dev.sh            # PostgreSQL, migrations, API, Vite, codegen watcher, proxy
 ./dev.sh -v         # same, streaming logs instead of writing to logs/
+./dev.sh --lan      # allow phones and other devices on the local network
 ./dev.sh --seed     # also populate local UI development fixtures
 ```
 
@@ -114,6 +115,25 @@ Open http://localhost:9090. The API listens on port 3000 and Vite on 5173; the
 nginx proxy puts both behind one origin so auth cookies stay same-origin. Ctrl+C
 stops the application processes and proxy; PostgreSQL keeps running. To stop it:
 `docker compose -f docker-compose.dev-postgres.yml down`.
+
+### Testing on phones and other devices
+
+Stop the existing dev session (and any standalone dev proxy) before running
+`./dev.sh --lan`. Startup prints a URL such as `http://192.168.1.20:9090`;
+open that URL on a device on the same network. For a native client, use that
+origin with `/graphql` and `/api/auth` for the API and authentication endpoints.
+If auto-detection selects a VPN or another adapter, specify the computer's
+Wi-Fi/Ethernet IPv4 address: `./dev.sh --lan 192.168.1.20`. Allow incoming
+connections to port 9090 through your firewall if necessary.
+
+LAN mode exposes only the nginx proxy on all IPv4 interfaces; the API and Vite
+stay behind it. It sets auth/trusted origins and same-origin frontend URLs for
+that run, without editing `.env` files. Normal startup binds the proxy to
+`127.0.0.1`. Use LAN mode only on trusted networks: it serves HTTP, exposes
+development tools and your development data, and is not a production deployment.
+Browser features requiring a secure context (camera APIs, service workers, and
+push notifications) need HTTPS on non-localhost devices. OAuth providers may
+also require a registered HTTPS callback URL.
 
 `./dev.sh --reset-db` drops and recreates the development database and destroys
 all of its data before starting the full stack. Development data is disposable,

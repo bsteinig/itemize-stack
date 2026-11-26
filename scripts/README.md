@@ -11,7 +11,7 @@ Development nginx proxy that unifies frontend and backend under a single origin.
 
 **Usage:**
 ```bash
-./scripts/dev-proxy.sh [command]
+./scripts/dev-proxy.sh [command] [--lan]
 
 Commands:
   start   - Start the nginx development proxy
@@ -28,6 +28,9 @@ Commands:
 - Includes WebSocket support for Vite HMR
 
 **See also:** [../gateway/README.md](../gateway/README.md)
+
+For device testing, use `./dev.sh --lan [IPv4]` to configure the application
+alongside the proxy. The proxy's standalone `--lan` flag only changes its listener.
 
 ### check.sh
 
@@ -46,6 +49,13 @@ temporary directory, and fails if the committed `itemize-web/schema.graphql` or
 `bash scripts/test-dev.sh` checks opt-in database reset behavior, reset-only
 command ordering, incompatible flags, and failure propagation with mocked Docker
 and pnpm commands. It never resets or connects to a database or starts app services.
+
+### test-dev-network.sh
+
+`bash scripts/test-dev-network.sh` checks default and LAN listeners, automatic
+and explicit IPv4 selection, auth/frontend environment overrides in both logging
+modes, invalid addresses, and existing-proxy handling. It copies scripts into a
+temporary fixture with mocked services; it never starts or stops the live stack.
 
 ## Production Deployment
 
