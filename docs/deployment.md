@@ -92,6 +92,7 @@ Variables read from `.env`:
 | `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET` | Empty | GitHub sign-in; set both or neither |
 | `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID`, `AUTH_OIDC_CLIENT_SECRET` | Empty | Generic OpenID Connect sign-in; set all three or none |
 | `AUTH_OIDC_DISPLAY_NAME` | `Single Sign-On` | Button label for the OpenID Connect provider |
+| `AUTH_NATIVE_REDIRECT_URIS` | Empty (native sign-in disabled) | Comma-separated exact app callback URLs for native app sign-in; see [Native app sign-in](#native-app-sign-in) |
 | `AUTH_SIGNUP_POLICY` | Empty (`allowlist` in production) | Who may create an account: `open`, `allowlist`, or `closed` |
 | `AUTH_SIGNUP_ALLOWED_EMAILS` | Empty | Comma-separated emails invited under the `allowlist` policy |
 | `ENABLE_GRAPHIQL` | `false` | Enables `/graphiql` |
@@ -138,6 +139,38 @@ so their users connect a provider while signed in, under **Sign-in methods**;
 the provider's verified email must match their Itemize email. Display names are
 copied from the provider on first sign-in (falling back to the part of the email
 before `@`) and are not overwritten on later sign-ins.
+
+### Native app sign-in
+
+The iOS app signs in with the same Google, GitHub, or OpenID Connect providers
+in a system browser session, then receives a short-lived, single-use code at its
+own callback URL and exchanges it for a bearer token. To enable it, list the
+app's callback in `AUTH_NATIVE_REDIRECT_URIS` and restart the app:
+
+```env
+AUTH_NATIVE_REDIRECT_URIS=itemize://auth/callback
+```
+
+Entries are comma-separated `https://` or custom-scheme URLs without a query or
+fragment, and the app's `redirect_uri` must match one exactly; other start
+requests fail with `400`. Native sign-in also needs at least one provider
+configured above. Leave the setting empty to disable it. The protocol is
+described in the backend's
+[native app sign-in](../itemize-graphql/README.md#native-app-sign-in) section.
+
+If Cloudflare Access (or a similar identity-aware proxy) fronts the
+installation, the browser session that the app opens carries no Access
+session, so add Access **Bypass** policies for these paths:
+
+| Path | Used by |
+| --- | --- |
+| `/api/auth/native/start` | Starts native sign-in and provider linking |
+| `/api/auth/native/error` | Returns a failed sign-in to the app |
+| `/api/auth/callback/*` | Provider callbacks (`google`, `github`, `oidc`) |
+
+The app also calls `/api/auth/native/token`, `/api/auth/native/link`, and
+`/api/auth/native/link/complete` directly, along with its other API requests,
+without an Access session; those requests must reach Itemize as well.
 
 ### Who can create an account
 
