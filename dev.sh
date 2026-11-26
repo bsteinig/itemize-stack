@@ -11,10 +11,14 @@ VERBOSE=false
 RESET_DB=false
 RESET_DB_ONLY=false
 SEED_DEV=false
+LAN=false
+LAN_IP=""
+PROXY_ARGS=(start)
 
 usage() {
-  echo "Usage: $0 [-v|--verbose] [--seed] [--reset-db|--reset-db-only]"
+  echo "Usage: $0 [-v|--verbose] [--lan [IPv4]] [--seed] [--reset-db|--reset-db-only]"
   echo "  -v, --verbose  Stream all output to terminal instead of log files"
+  echo "  --lan [IPv4]   Allow other devices on your network (auto-detect IP if omitted)"
   echo "  --seed         Populate deterministic local UI development fixtures"
   echo "  --reset-db     Drop and recreate the dev database (destroys all data)"
   echo "  --reset-db-only  Reset and migrate Postgres, then exit without seeding or starting app services"
@@ -41,6 +45,14 @@ while [[ $# -gt 0 ]]; do
       SEED_DEV=true
       shift
       ;;
+    --lan)
+      LAN=true
+      shift
+      if [[ $# -gt 0 && "$1" != -* ]]; then
+        LAN_IP="$1"
+        shift
+      fi
+      ;;
     -h|--help)
       usage
       ;;
@@ -58,6 +70,38 @@ if $SEED_DEV && $RESET_DB; then
 fi
 
 pids=()
+
+configure_network() {
+  # Only the same-origin proxy needs to accept connections from other devices.
+  export HOST=127.0.0.1
+  if ! $LAN; then
+    return
+  fi
+
+  LAN_IP="$(node --input-type=module - "$LAN_IP" <<'NODE'
+import { networkInterfaces } from 'node:os';
+const addresses = Object.values(networkInterfaces()).flat()
+  .filter((entry) => entry && entry.family === 'IPv4' && !entry.internal)
+  .map((entry) => entry.address);
+const requested = process.argv[2];
+const address = requested || addresses[0];
+if (!address || !addresses.includes(address)) {
+  console.error('Error: --lan requires an IPv4 address assigned to this computer.');
+  console.error('Connect to your local network, then use --lan or --lan <local IPv4>.');
+  process.exit(1);
+}
+console.log(address);
+NODE
+)"
+  export BETTER_AUTH_URL="http://$LAN_IP:9090"
+  export CORS_ORIGIN="$BETTER_AUTH_URL,http://localhost:9090,http://127.0.0.1:9090"
+  export VITE_API_URL=""
+  export VITE_GRAPHQL_URL=""
+  PROXY_ARGS=(start --lan)
+  echo "LAN access: $BETTER_AUTH_URL"
+  echo "Native API: $BETTER_AUTH_URL/graphql (auth: $BETTER_AUTH_URL/api/auth)"
+  echo "Warning: HTTP development access is exposed to your network. Use a trusted network only."
+}
 
 preflight_seed() {
   if ! $SEED_DEV; then
@@ -128,7 +172,7 @@ start_services() {
     (cd itemize-web && npx graphql-codegen --config codegen.ts --watch 2>&1 | sed 's/^/[codegen] /') &
     pids+=($!)
 
-    "$ROOT_DIR/scripts/dev-proxy.sh" start 2>&1 | sed 's/^/[proxy] /'
+    "$ROOT_DIR/scripts/dev-proxy.sh" "${PROXY_ARGS[@]}" 2>&1 | sed 's/^/[proxy] /'
   else
     echo "Starting itemize-graphql dev..."
     (cd itemize-graphql && pnpm dev >"$ROOT_DIR/logs/graphql.dev.log" 2>&1) &
@@ -143,7 +187,7 @@ start_services() {
     pids+=($!)
 
     echo "Starting dev-proxy..."
-    "$ROOT_DIR/scripts/dev-proxy.sh" start >"$ROOT_DIR/logs/dev-proxy.log" 2>&1
+    "$ROOT_DIR/scripts/dev-proxy.sh" "${PROXY_ARGS[@]}" >"$ROOT_DIR/logs/dev-proxy.log" 2>&1
 
     echo
     echo "Started processes: ${pids[*]}"
@@ -194,6 +238,7 @@ if $RESET_DB_ONLY; then
   exit 0
 fi
 
+configure_network
 start_services
 
 # Keep this terminal open as long as children are running

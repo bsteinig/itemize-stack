@@ -2,7 +2,7 @@
 # Development proxy script
 # Starts nginx proxy to unify frontend and backend under single origin
 #
-# Usage: ./dev-proxy.sh [start|stop|restart|status]
+# Usage: ./dev-proxy.sh [start|stop|restart|status] [--lan]
 
 set -e
 
@@ -14,6 +14,13 @@ PID_FILE="$LOGS_DIR/nginx-dev.pid"
 ACCESS_LOG="$LOGS_DIR/nginx-dev-access.log"
 ERROR_LOG="$LOGS_DIR/nginx-dev-error.log"
 MAX_LOG_SIZE_MB=10
+LAN=false
+if [[ "${2:-}" == "--lan" && ( "${1:-start}" == "start" || "${1:-start}" == "restart" ) && $# -eq 2 ]]; then
+    LAN=true
+elif [[ $# -gt 1 ]]; then
+    echo "Usage: $0 {start|stop|restart|status|clean} [--lan]" >&2
+    exit 1
+fi
 
 # Ensure logs directory exists
 mkdir -p "$LOGS_DIR"
@@ -82,18 +89,24 @@ rotate_logs() {
 
 start_nginx() {
     check_nginx
-    check_ports
-    rotate_logs
-
     if [ -f "$PID_FILE" ]; then
         PID=$(cat "$PID_FILE")
         if ps -p "$PID" > /dev/null 2>&1; then
-            print_warn "nginx is already running (PID: $PID)"
-            exit 0
+            print_error "nginx is already running (PID: $PID). Stop it before changing network mode."
+            exit 1
         else
             print_warn "Stale PID file found, removing..."
             rm -f "$PID_FILE"
         fi
+    fi
+
+    check_ports
+    rotate_logs
+
+    if $LAN; then
+        local lan_conf="$LOGS_DIR/nginx-dev.conf"
+        sed 's/listen 127.0.0.1:9090;/listen 0.0.0.0:9090;/' "$NGINX_CONF" >"$lan_conf"
+        NGINX_CONF="$lan_conf"
     fi
 
     print_info "Starting nginx development proxy..."
@@ -107,6 +120,9 @@ start_nginx() {
             print_info "nginx started successfully (PID: $PID)"
             echo ""
             print_info "Development proxy running at: http://localhost:9090"
+            if $LAN; then
+                print_warn "LAN access enabled on all IPv4 interfaces (port 9090). Use a trusted network only."
+            fi
             print_info "  - Frontend:  http://localhost:9090/"
             print_info "  - GraphQL:   http://localhost:9090/graphql"
             print_info "  - GraphiQL:  http://localhost:9090/graphiql"
@@ -160,7 +176,7 @@ stop_nginx() {
 
 restart_nginx() {
     print_info "Restarting nginx..."
-    stop_nginx
+    (stop_nginx)
     sleep 1
     start_nginx
 }
