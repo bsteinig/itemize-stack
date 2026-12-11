@@ -69,7 +69,7 @@ pnpm dev
 4. Access the app at: **http://localhost:9090**
 
 The proxy binds to `127.0.0.1` by default. For device testing, prefer
-[`./dev.sh --lan [IPv4]`](../README.md#testing-on-phones-and-other-devices),
+[`./dev.sh --lan [IPv4]`](../docs/development.md#testing-on-phones-and-other-devices),
 which also configures auth and frontend URLs. `./scripts/dev-proxy.sh start --lan`
 only exposes the proxy on all IPv4 interfaces; it does not configure those
 application settings. Stop an existing proxy before changing network mode.

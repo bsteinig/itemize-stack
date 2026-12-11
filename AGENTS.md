@@ -8,12 +8,12 @@ feature or workflow behaves as described in older documents.
 ## V1.0 planning and issue tracking
 
 - The shared backlog is [Itemize V1.0](https://github.com/users/bsteinig/projects/5)
-  for `itemize-stack`, `itemize-graphql`, and `itemize-web`; `itemize-iOS` is
-  excluded from V1.0.
+  (private GitHub Project) for `itemize-stack`, `itemize-graphql`, and
+  `itemize-web`; `itemize-iOS` is excluded from V1.0.
 - V1.0 targets a confidently releasable self-hosted tool and a hosted closed
   beta for trusted users, including feature work, fixes, user-data handling,
   and operational readiness, not just feature completion.
-- Follow [V1.0 scope and backlog](README.md#v10-scope-and-backlog): search for
+- Follow [V1.0 scope and backlog](docs/development.md#v10-scope-and-backlog): search for
   existing issues before starting V1.0 work, create or reuse issues in the
   owning repository, add them to the project, link cross-repository
   dependencies and implementation PRs, and keep status accurate.
@@ -26,9 +26,10 @@ feature or workflow behaves as described in older documents.
 
 ## Repository Boundaries
 
-This is a stack repository with three Git submodules, not a single pnpm
+This is a stack repository with three private Git submodules, not a single pnpm
 workspace. The submodules have independent histories, dependencies, and
-lockfiles.
+lockfiles (links to paths inside `itemize-graphql/`, `itemize-web/`, and
+`itemize-iOS/` resolve only in local checkouts with private submodule access).
 
 | Location | Responsibility |
 | --- | --- |
@@ -62,7 +63,7 @@ lockfiles.
   read it before any UI change. Surface conflicts with the implementation rather
   than silently expanding scope to reconcile them.
 - Each topic has one owning document; the
-  [documentation map](README.md#documentation-map) lists them. Update the owner
+  [documentation map](docs/development.md#documentation-map) lists them. Update the owner
   instead of repeating facts elsewhere. In particular,
   [docs/deployment.md](docs/deployment.md) owns all production operations and
   [docs/features.md](docs/features.md) owns cross-cutting feature behavior.
@@ -181,8 +182,7 @@ Quality checks are manual; there are no git hooks and no GitHub Actions checks
 - Preserve soft-delete filtering and restore behavior for entities that support
   it. Avoid blanket assumptions about every table having the same lifecycle.
 - Reuse DataLoaders for relationship resolution and preserve pagination and query
-  bounds. See [the query worklog](docs/context/unbounded-queries-worklog.md) when
-  changing list or search behavior.
+  bounds.
 - Database schema changes belong in [src/db/schema.ts](itemize-graphql/src/db/schema.ts)
   with generated migrations in [drizzle/](itemize-graphql/drizzle/). Generate with
   `pnpm --dir itemize-graphql db:generate`, review the SQL and metadata, and apply

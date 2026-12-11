@@ -7,3 +7,7 @@ logs/
 
 # local environment variables
 .env
+
+# macOS and local tooling artifacts
+.DS_Store
+.impeccable/

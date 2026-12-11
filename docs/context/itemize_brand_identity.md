@@ -3,7 +3,7 @@
 ## Overview
 Itemize is a modern, personal inventory app that helps users track and organize their belongings. Inspired by tools like Notion, it connects digital structure with the physical world through scanning, metadata, and item relationships.
 
-This document defines the name, values, voice, logo, and native-platform mapping of the Itemize brand. The web design system (tokens, type scale, components, rules) lives in [`itemize-web/DESIGN.md`](../../itemize-web/DESIGN.md); this guide does not repeat it.
+This document defines the name, values, voice, logo, and native-platform mapping of the Itemize brand. The web design system (tokens, type scale, components, rules) lives in `itemize-web/DESIGN.md` (private web submodule); this guide does not repeat it.
 
 ---
 
@@ -21,8 +21,8 @@ The implemented web client is the reference (`itemize-web/index.html`,
 `itemize-web/src/styles.css`).
 
 - **UI and copy (web):** Golos Text (400–700) is the only typeface;
-  hierarchy comes from size and weight. The type scale is in
-  [`itemize-web/DESIGN.md`](../../itemize-web/DESIGN.md#typography).
+  hierarchy comes from size and weight. The type scale is defined in
+  `itemize-web/DESIGN.md` (Typography section).
 - **Monospace:** the platform monospace stack, reserved for scan codes, RFID
   tags, and raw JSON.
 - **Native apps:** use the platform system font (SF Pro on Apple platforms) with
@@ -115,6 +115,6 @@ secondary; they are not used.
 
 ## 8. Keeping This Guide Current
 The shipped web client is canonical for visual identity, documented in
-[`itemize-web/DESIGN.md`](../../itemize-web/DESIGN.md). When tokens change,
-update DESIGN.md and the hex reference above in the same change. Native clients map the same tokens (see the iOS parity spec's design
+`itemize-web/DESIGN.md` (private web submodule). When tokens change,
+update `DESIGN.md` and the hex reference above in the same change. Native clients map the same tokens (see the iOS parity spec's design
 system foundation, `itemize-iOS/docs/parity/foundations/F06-design-system.md`).

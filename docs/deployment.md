@@ -30,7 +30,7 @@ Internet -> Traefik (HTTPS) -> itemize-stack:4000 -> PostgreSQL
   one-year caching.
 
 The GitHub Actions workflow in `.github/workflows/ci-cd.yml` only builds images;
-quality checks run locally (see the root `README.md`). Pull requests build Linux
+quality checks run locally (see [docs/development.md](development.md#quality-checks)). Pull requests build Linux
 AMD64 without publishing. Pushes to `main` publish `latest` and `main`, tags matching
 `v*.*.*` publish semantic-version tags, and every published build also receives
 a commit SHA tag.
@@ -155,8 +155,8 @@ Entries are comma-separated `https://` or custom-scheme URLs without a query or
 fragment, and the app's `redirect_uri` must match one exactly; other start
 requests fail with `400`. Native sign-in also needs at least one provider
 configured above. Leave the setting empty to disable it. The protocol is
-described in the backend's
-[native app sign-in](../itemize-graphql/README.md#native-app-sign-in) section.
+described in the private backend submodule's `itemize-graphql/README.md`
+(Native app sign-in section).
 
 If Cloudflare Access (or a similar identity-aware proxy) fronts the
 installation, the browser session that the app opens carries no Access

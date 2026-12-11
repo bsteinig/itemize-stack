@@ -1,5 +1,7 @@
 # Inventory Management App – v2 Design Document
 
+> **Historical note:** This early design document captures the conceptual 3-node model (Item, Category, Location) and core product workflows. The current implementation uses Fastify, Mercurius GraphQL, Drizzle ORM, and PostgreSQL 16 (rather than the early SQLite/Prisma/tRPC notes below); see [Feature behavior](../features.md) and [Production deployment](../deployment.md) for current behavior and architecture.
+
 ## Overview
 
 A personal inventory management web application to help users organize, categorize, and track their belongings. Inspired by Notion in structure and navigability, the app uses three core node types: **Item**, **Category**, and **Location**.

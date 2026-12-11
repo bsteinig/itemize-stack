@@ -1,194 +1,150 @@
-# Itemize Stack
+# Itemize
 
-Itemize is a workspace-scoped personal inventory application for items,
-categories, locations, tags, nested containment, and images. This repository
-ties together the GraphQL backend, the React web client, and the native iOS
-client (Git submodules), local development orchestration, and the unified
-production image.
+**Know what you own, where it belongs, and what is checked out.**
 
-## Repository structure
+**Status:** Closed Beta — Invite Only · **Hosted instance:** [itemize.oceanus.sh](https://itemize.oceanus.sh) *(invite-only access; a public demo sandbox is planned)*
 
-| Path | Contents |
+Itemize is a workspace-scoped personal inventory application built around three
+core node types — **Items**, **Categories**, and **Locations** — linking
+physical spaces and portable containers to structured digital records, QR scan
+labels, AI photo ingestion, and checkout tracking.
+
+![Itemize dashboard showing the Home Workshop workspace, inventory metrics, alerts, favorites, and top categories](docs/assets/dashboard.png)
+
+---
+
+## Core Workflow
+
+1. **Photograph it** — Upload a photo of a shelf, drawer, or storage bin.
+   Google Gemini extracts structured item proposals with bounding-box crop
+   previews, automatic unit grouping, per-item regeneration with reviewer
+   notes, and a *Check with photo* mode that reconciles a location or container
+   against what is actually there.
+2. **Organize and nest it** — Assign items to **Categories** (which define
+   per-category typed metadata schemas and can suggest properties with AI) and
+   **Locations**. Nest items inside portable containers up to 5 levels deep —
+   contained items inherit their parent's location automatically and stay in
+   sync when a container moves.
+3. **Label it** — Generate printable QR labels encoding `<origin>/t/<code>` for
+   items and locations. Scanning jumps directly to a place's scan view to
+   confirm items are still present, flag missing items, or relocate items in
+   one tap.
+4. **Find and track it** — Locate anything with BM25 full-text search, the
+   keyboard command menu (`⌘K`), location freshness states, an interactive
+   inventory relationship graph, and item checkouts with optional Web Push
+   return reminders.
+
+---
+
+## Inside Itemize
+
+### Inventory List & Filtering
+Filter and sort workspace items by condition, quantity, category, location,
+tags, or freshness, with bulk add and one-click photo ingestion.
+
+![Items list view showing Home Workshop inventory with condition badges, quantities, and Add from photo action](docs/assets/items.png)
+
+### Typed Category Schemas & Location Freshness
+Each category defines typed custom properties (`text`, `number`, `checkbox`,
+`date`, `json`, `select`, `multi-select`, `user`) rendered inline on item
+detail pages alongside parent containment, checkout controls, and location
+verification.
+
+![Item detail page for 16 oz claw hammer showing Tools category typed properties, location freshness controls, and checkout action](docs/assets/item-detail.png)
+
+### Interactive Inventory Graph
+Explore relationships across items, nested containers, categories, and storage
+locations in a force-directed graph with layer toggles and zoom controls.
+
+![Interactive inventory graph showing connected items, categories, and storage locations in Home Workshop](docs/assets/graph.png)
+
+---
+
+## Architecture & Stack
+
+Production deploys as a single unified application container serving both the
+GraphQL/REST API and the built React SPA on the same origin behind Traefik,
+paired with PostgreSQL 16.
+
+```mermaid
+flowchart LR
+  Web["React Web SPA (PWA)"] --> Traefik["Traefik (TLS & Routing)"]
+  iOS["SwiftUI iOS Client (in progress)"] --> Traefik
+
+  subgraph Container["Unified App Container (itemize-stack)"]
+    Fastify["Fastify 5 + Static SPA"]
+    GQL["Mercurius GraphQL + DataLoaders"]
+    Auth["Better Auth (Cookies + Bearer)"]
+    Fastify --> GQL
+    Fastify --> Auth
+  end
+
+  Traefik --> Fastify
+  GQL --> PG["PostgreSQL 16 (Drizzle ORM + BM25)"]
+  Fastify --> Media["Media Volume (historical assets)"]
+  Fastify --> Gemini["Google Gemini AI (stateless photo ingestion)"]
+  PG -.-> Azure["Azure Blob Storage (DB + Media Backups)"]
+  Media -.-> Azure
+```
+
+| Layer | Technologies |
 | --- | --- |
-| `itemize-graphql/` | Backend: Fastify, Mercurius, Drizzle, PostgreSQL, Better Auth |
-| `itemize-web/` | Frontend: React, Vite, TanStack Router and Query |
-| `itemize-iOS/` | Native iOS client (SwiftUI); in specification for web feature parity |
-| `dev.sh`, `gateway/` | Local development orchestration and nginx proxy |
-| `Dockerfile`, `docker/`, `docker-compose.prod.yml` | Unified production image and deployment |
-| `scripts/` | Proxy, quality-check, backup, and maintenance scripts |
-| `docs/` | Deployment, backups, feature behavior, and product context |
+| Backend | Node.js 24 LTS, TypeScript, Fastify 5, Mercurius GraphQL, DataLoader, Drizzle ORM, Zod |
+| Frontend | React 19, TypeScript, Vite, TanStack Router & Query, Tailwind CSS v4, Radix UI / shadcn, Recharts, `react-force-graph-2d` |
+| Native Mobile | SwiftUI iOS client *(in active specification and development, outside V1.0)* |
+| Database & Search | PostgreSQL 16, Drizzle append-only migrations, BM25 full-text search |
+| Authentication | Better Auth (HttpOnly cookies + signed bearer tokens), Google, GitHub, generic OIDC, PKCE-style native handoff |
+| AI Ingestion | Vercel AI SDK (`@ai-sdk/google`), Google Gemini multimodal extraction, per-user monthly quotas |
+| Packaging & Ops | Multi-stage Docker image, Docker Compose, Traefik TLS, Web Push (VAPID), automated Azure Blob backups |
 
-The submodules have independent histories, dependencies, and lockfiles; there is
-no root `package.json`.
+---
 
-## V1.0 scope and backlog
+## Engineering Highlights
 
-[Itemize V1.0](https://github.com/users/bsteinig/projects/5) is the shared GitHub
-Project for `bsteinig/itemize-stack`, `bsteinig/itemize-graphql`, and
-`bsteinig/itemize-web`. **`itemize-iOS` is not part of V1.0.**
+- **Processor-only Gemini photo ingestion:** Uploads are analyzed in
+  application memory rather than written to persistent storage. Active reviews
+  use creator-bound, tab-held review keys with 24-hour expiry cleanup,
+  transactional single-item and *Accept All* commits, and per-user UTC monthly
+  AI operation quotas.
+- **Multi-tenant RBAC & Better Auth:** All reads, writes, nested containers,
+  bulk operations, and media endpoints enforce workspace membership and role
+  checks at API boundaries. Production supports Google, GitHub, and generic
+  OIDC sign-in, an invite-only allowlist policy, and short-lived single-use
+  code exchange for native iOS bearer sessions.
+- **Typed category schemas & inherited container locations:** Category property
+  definitions enforce types and select option resolution transactionally across
+  inline edits, bulk imports, and photo review. Assigning or moving a container
+  cascades its location across nested contents (up to 5 levels) with explicit
+  history entries.
+- **Responsive web & 11" iPad UX:** Online-first installable PWA with adaptive
+  desktop, tablet, and mobile layouts, Golos Text + OKLCH light/dark tokens,
+  keyboard-first navigation (`⌘K`), location freshness confirmation, and
+  PostgreSQL-backed Web Push return reminders.
+- **Single-container packaging & coupled backups:** One multi-stage Docker
+  image serves the API and content-hashed SPA assets same-origin with no nginx
+  in production. Automated Azure backups quiesce the app briefly to capture
+  matching PostgreSQL dumps and media archives with SHA-256 verification.
 
-V1.0 means Itemize is ready to release confidently to the world as a
-self-hostable tool and to offer as a hosted service in a **closed beta for
-trusted users**. This is a readiness goal, not just a feature milestone: the
-backlog can include features, fixes, user-data handling, security, reliability,
-deployment, documentation, and operational readiness. These are areas to
-evaluate, not a claim that each is complete or a fixed launch checklist.
-Public hosted availability and iOS parity are not V1.0 requirements.
+---
 
-GitHub issues are the durable backlog; the project organizes that work across
-the three repositories. The backlog is intentionally incremental, not an
-exhaustive specification written up front.
+## Repository Note
 
-- Before starting V1.0 work or filing a follow-up, search the project and
-  relevant repositories' existing issues. Reuse an existing issue rather than
-  duplicating it.
-- File an issue in the repository that owns the work: API, persistence, auth,
-  and backend data handling in `itemize-graphql`; web UI in `itemize-web`;
-  deployment, self-hosting, operations, and cross-repository coordination in
-  `itemize-stack`. Keep existing issues where they are unless a transfer is
-  explicitly agreed.
-- Add V1.0 issues to the project; creating an issue alone does not guarantee
-  project membership. Use the GitHub UI or
-  `gh project item-add 5 --owner bsteinig --url <issue-url>`.
-- Describe the problem or desired outcome, relevant context, and acceptance
-  criteria. Link related issues and dependencies across repositories; use a
-  coordinating stack issue when work needs separate repository-level issues.
-  Record discovered gaps and deferred work in issues, not only chat or TODOs.
-- Keep project status accurate using **Backlog**, **In progress**, and **Done**.
-  Link implementation PRs to their issues, and mark work done only when the
-  acceptance criteria are met. Do not invent priorities, dates, or release
-  commitments that have not been agreed.
-- Keep credentials, personal data, and private beta-user information out of
-  issues and attachments. The project is currently private; agents without
-  access must report that limitation rather than assume the backlog is empty
-  or claim to have updated it.
+`itemize-stack` is the public project home, deployment and orchestration layer,
+and documentation hub for Itemize. While Itemize is in active development
+toward V1.0, the application submodules (`itemize-web`, `itemize-graphql`,
+`itemize-iOS`) and GHCR container images remain private.
 
-## Documentation map
+---
 
-Each topic has one owner. Link to it instead of repeating it.
+## Documentation
 
-| Topic | Document |
+| Document | Scope |
 | --- | --- |
-| Development setup | This README |
-| V1.0 scope and cross-repository issue tracking | [V1.0 scope and backlog](#v10-scope-and-backlog) |
-| Agent working rules and quality-check commands | [AGENTS.md](AGENTS.md) |
-| Production deployment, upgrades, rollback, troubleshooting | [docs/deployment.md](docs/deployment.md) |
-| Backups and restore | [docs/azure-backups.md](docs/azure-backups.md) |
-| User-visible feature behavior | [docs/features.md](docs/features.md) |
-| Product and brand intent | [docs/context/](docs/context/) |
-| Web design system: tokens, typography, components, UI rules | [itemize-web/DESIGN.md](itemize-web/DESIGN.md) |
-| Backend commands, environment, tests, migrations | [itemize-graphql/README.md](itemize-graphql/README.md) |
-| Backend data-access conventions | [itemize-graphql/src/repo/README.md](itemize-graphql/src/repo/README.md) |
-| Frontend commands and checks | [itemize-web/README.md](itemize-web/README.md) |
-| Frontend data-layer conventions | [itemize-web/src/hooks/README.md](itemize-web/src/hooks/README.md) |
-| iOS client, parity spec, and work packages | [itemize-iOS/README.md](itemize-iOS/README.md) |
-| Development proxy | [gateway/README.md](gateway/README.md) |
-| Scripts | [scripts/README.md](scripts/README.md) |
-| Known technical debt | [docs/tech-debt-audit.md](docs/tech-debt-audit.md) |
+| [Feature behavior](docs/features.md) | Cross-cutting product behavior: auth transports, onboarding tour, container locations, photo ingestion, checkouts & Web Push, PWA, workspace ZIP transfer |
+| [Production deployment](docs/deployment.md) | Unified container architecture, Traefik routing, environment variables, identity providers, AI quotas, upgrades, and rollback |
+| [Automated Azure backups](docs/azure-backups.md) | Coupled PostgreSQL + media snapshots, cron scheduling, SHA-256 verification, and restore runbook |
+| [Local development runbook](docs/development.md) | Contributor setup, `./dev.sh` workflows, LAN testing, fixtures, quality gates, and documentation map *(requires private submodule access)* |
+| [Product & design context](docs/context/) | Product vision, v2 conceptual design document, and brand identity guide |
+| [Development proxy](gateway/README.md) | Local same-origin nginx proxy configuration |
+| [Scripts reference](scripts/README.md) | Development, quality-check, and Azure backup scripts |
 
-## Development setup
-
-### Prerequisites
-
-- Node.js 24 LTS (use the latest 24.x patch; production builds pin 24.21.0)
-- pnpm 10.34.5 (pinned in both packages and the production image)
-- Docker with Compose v2 (for PostgreSQL)
-- nginx (for the development proxy)
-
-Create `itemize-graphql/.env` first; see
-[Local Development](itemize-graphql/README.md#local-development) in the backend
-README.
-
-### Quick start
-
-```bash
-pnpm --dir itemize-graphql install
-pnpm --dir itemize-web install
-
-./dev.sh            # PostgreSQL, migrations, API, Vite, codegen watcher, proxy
-./dev.sh -v         # same, streaming logs instead of writing to logs/
-./dev.sh --lan      # allow phones and other devices on the local network
-./dev.sh --seed     # also populate local UI development fixtures
-```
-
-Open http://localhost:9090. The API listens on port 3000 and Vite on 5173; the
-nginx proxy puts both behind one origin so auth cookies stay same-origin. Ctrl+C
-stops the application processes and proxy; PostgreSQL keeps running. To stop it:
-`docker compose -f docker-compose.dev-postgres.yml down`.
-
-### Testing on phones and other devices
-
-Stop the existing dev session (and any standalone dev proxy) before running
-`./dev.sh --lan`. Startup prints a URL such as `http://192.168.1.20:9090`;
-open that URL on a device on the same network. For a native client, use that
-origin with `/graphql` and `/api/auth` for the API and authentication endpoints.
-If auto-detection selects a VPN or another adapter, specify the computer's
-Wi-Fi/Ethernet IPv4 address: `./dev.sh --lan 192.168.1.20`. Allow incoming
-connections to port 9090 through your firewall if necessary.
-
-LAN mode exposes only the nginx proxy on all IPv4 interfaces; the API and Vite
-stay behind it. It sets auth/trusted origins and same-origin frontend URLs for
-that run, without editing `.env` files. Normal startup binds the proxy to
-`127.0.0.1`. Use LAN mode only on trusted networks: it serves HTTP, exposes
-development tools and your development data, and is not a production deployment.
-Browser features requiring a secure context (camera APIs, service workers, and
-push notifications) need HTTPS on non-localhost devices. OAuth providers may
-also require a registered HTTPS callback URL.
-
-`./dev.sh --reset-db` drops and recreates the development database and destroys
-all of its data before starting the full stack. Development data is disposable,
-but resets are always opt-in; normal startup and seeding preserve existing data.
-
-To wipe the database, recreate PostgreSQL, and apply migrations **without**
-seeding or starting the API, web client, codegen watcher, or proxy:
-
-```bash
-# Stop any running dev.sh session first.
-./dev.sh --reset-db-only
-./dev.sh --seed          # when ready to reseed and start the application
-```
-
-Both reset options remove only the development Compose database volume; uploaded
-media files on disk are left untouched. Neither option can be combined with
-`--seed`.
-
-### Development fixtures
-
-`./dev.sh --seed` (or `pnpm --dir itemize-graphql db:seed:dev` with the database
-running) fills the local database with deterministic data through the real auth,
-GraphQL, and mutation paths. Sign in as `ui-dev@itemize.test` /
-`Itemize-Local-UI-Only!`. The data includes a populated **Home Workshop** and an
-**Empty Workspace**.
-
-Re-running the seed repairs missing fixture records without duplicating them.
-`pnpm --dir itemize-graphql db:seed:dev -- --refresh` restores fixture-owned
-records to their baseline without resetting the database or deleting your own
-records. The seed refuses production, remote, or ambiguous database targets.
-Never copy fixture credentials or data into production. See
-[scripts/dev-fixtures/README.md](itemize-graphql/scripts/dev-fixtures/README.md).
-
-### Manual setup (alternative)
-
-```bash
-docker compose -f docker-compose.dev-postgres.yml up -d       # PostgreSQL
-(cd itemize-graphql && DATABASE_URL="postgresql://itemize:itemize@localhost:5432/itemize" pnpm dev)
-(cd itemize-web && pnpm dev)                                  # Vite on 5173
-./scripts/dev-proxy.sh start                                  # nginx on 9090
-```
-
-Run each command in its own terminal.
-
-## Quality checks
-
-Checks run manually; there are no git hooks, and GitHub Actions only builds the
-image. Run `pnpm check` in each changed package, or `scripts/check.sh` for
-everything (both packages' tests, the PostgreSQL suites, and the GraphQL schema
-drift check). The full command list is in
-[AGENTS.md](AGENTS.md#local-quality-gates).
-
-## Production
-
-Production runs one container that serves the API and the built SPA behind
-Traefik, plus PostgreSQL. Follow [docs/deployment.md](docs/deployment.md) for
-installation, updates, image tags, and rollback. Uploaded media and the
-database must always be backed up and restored together.
